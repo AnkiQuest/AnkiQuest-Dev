@@ -133,8 +133,14 @@ mod tests {
             let is_other = path == format!("actions/runs/{}/artifacts?per_page=100", other.0);
             Ok(json!({ "artifacts": if is_other { &other.1 } else { &kept } }))
         };
-        let result = wait("base-sha", "screenshot", 55, get, &mut |time| waits.push(time));
-        Search { result, waits, requests }
+        let result = wait("base-sha", "screenshot", 55, get, &mut |time| {
+            waits.push(time)
+        });
+        Search {
+            result,
+            waits,
+            requests,
+        }
     }
 
     #[test]

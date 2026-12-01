@@ -34,5 +34,6 @@ pub fn event() -> Result<Value, String> {
 pub fn output(name: &str, value: &str) -> Result<(), String> {
     let path = variable("GITHUB_OUTPUT")?;
     let file = fs::OpenOptions::new().append(true).open(&path);
-    file.and_then(|mut file| writeln!(file, "{name}={value}")).map_err(|e| format!("{path}: {e}"))
+    file.and_then(|mut file| writeln!(file, "{name}={value}"))
+        .map_err(|e| format!("{path}: {e}"))
 }

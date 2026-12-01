@@ -36,9 +36,23 @@ pub fn fetch(root: &Path, pairs: &[Pair], source: &Source) -> Result<(), String>
     // A shallow, sparse clone, removed again at the end.
     let clone = tempfile::tempdir().map_err(|e| e.to_string())?;
     let git = |args: &[&str]| git(clone.path(), args);
-    let target = ["--filter=blob:none", "--no-checkout", "--quiet", "--depth", "1"];
+    let target = [
+        "--filter=blob:none",
+        "--no-checkout",
+        "--quiet",
+        "--depth",
+        "1",
+    ];
     git(&[&["clone"], &target[..], &[SERVER, "."]].concat())?;
-    git(&["fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", name])?;
+    git(&[
+        "fetch",
+        "--quiet",
+        "--depth",
+        "1",
+        "--filter=blob:none",
+        "origin",
+        name,
+    ])?;
     let mut sparse = vec!["sparse-checkout", "set"];
     sparse.extend(pairs.iter().map(|pair| pair.from.as_str()));
     git(&sparse)?;
@@ -59,7 +73,11 @@ fn checked(name: &str) -> Result<&str, String> {
 }
 
 fn git(folder: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git").arg("-C").arg(folder).args(args).output();
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(folder)
+        .args(args)
+        .output();
     let output = output.map_err(|e| format!("git: {e}"))?;
     if !output.status.success() {
         let error = String::from_utf8_lossy(&output.stderr);
@@ -159,8 +177,9 @@ server_data:
 
     fn names(folder: &Path) -> Vec<String> {
         let entries = fs::read_dir(folder).unwrap();
-        let mut names: Vec<_> =
-            entries.map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+        let mut names: Vec<_> = entries
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
         names.sort();
         names
     }
