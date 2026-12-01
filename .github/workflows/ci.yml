@@ -129,6 +129,4 @@ jobs:
 
       - uses: ./.github/actions/ankiquest-ci
         with:
-          args: |
-            art-guard
-            .
+          args: art-guard .

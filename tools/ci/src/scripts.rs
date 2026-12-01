@@ -33,9 +33,7 @@ pub fn run(root: &Path, scripts: &[Script]) -> Result<(), String> {
     let mut problems = Vec::new();
     for script in scripts {
         let code: Result<Vec<_>, _> = script.run.iter().map(|code| read(root, code)).collect();
-        let code = code
-            .map_err(|e| format!("{}: {e}", script.name))?
-            .join(NEXT);
+        let code = code.map_err(|e| format!("{}: {e}", script.name))?.join(NEXT);
         for case in &script.cases {
             if let Err(error) = one(script, &code, case) {
                 problems.push(format!("{}: {}: {error}", script.name, case.name));
@@ -52,11 +50,7 @@ pub fn run(root: &Path, scripts: &[Script]) -> Result<(), String> {
 fn read(root: &Path, code: &Code) -> Result<String, String> {
     let (file, step, section) = match code {
         Code::Text { text } => return Ok(text.clone()),
-        Code::File {
-            file,
-            step,
-            section,
-        } => (file, step, section),
+        Code::File { file, step, section } => (file, step, section),
     };
     let text = files::text(&root.join(file))?;
     let mut found = text.as_str();
@@ -67,9 +61,7 @@ fn read(root: &Path, code: &Code) -> Result<String, String> {
     if let Some(section) = section {
         found = checks::group(found, section)?;
     }
-    let lines = found
-        .lines()
-        .map(|line| line.strip_prefix(INDENT).unwrap_or(line));
+    let lines = found.lines().map(|line| line.strip_prefix(INDENT).unwrap_or(line));
     Ok(lines.collect::<Vec<_>>().join(
         "
 ",

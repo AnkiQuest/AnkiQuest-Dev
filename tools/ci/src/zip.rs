@@ -19,10 +19,7 @@ const LINK: u32 = 0o120_000;
 
 /// The archive's files, as (name, contents). Folders are left out.
 pub fn entries(bytes: &[u8]) -> Result<Vec<(String, &[u8])>, String> {
-    let last = bytes
-        .len()
-        .checked_sub(END_LEN)
-        .ok_or("not a ZIP archive")?;
+    let last = bytes.len().checked_sub(END_LEN).ok_or("not a ZIP archive")?;
     let end = (last.saturating_sub(usize::from(u16::MAX))..=last)
         .rev()
         .find(|&at| u32_at(bytes, at) == Ok(END))

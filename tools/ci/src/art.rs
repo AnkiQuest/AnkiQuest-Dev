@@ -44,9 +44,7 @@ pub fn stage(
         let bytes = fetch(&format!("{RELEASES}/{tag}/{name}"), &mut download)?;
         let actual = sha256(&bytes);
         if actual != expected {
-            return Err(format!(
-                "{name}: SHA-256 {actual}, but {PIN} pins {expected}"
-            ));
+            return Err(format!("{name}: SHA-256 {actual}, but {PIN} pins {expected}"));
         }
         found.push((name, bytes));
     }
@@ -217,11 +215,7 @@ mod tests {
     #[test]
     fn a_transient_failure_is_retried_once_from_the_release() {
         let found = || Ok((200, POSES.to_vec()));
-        for first in [
-            Ok((503, vec![])),
-            Ok((618, vec![])),
-            Err("reset".to_owned()),
-        ] {
+        for first in [Ok((503, vec![])), Ok((618, vec![])), Err("reset".to_owned())] {
             let root = repository("art-11", "a.json", POSES);
             let (result, urls) = run(&root, "a.json", vec![first, found()]);
             result.unwrap();

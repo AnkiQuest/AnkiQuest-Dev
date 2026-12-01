@@ -6,7 +6,7 @@ description: >-
 
 inputs:
   args:
-    description: The command and its arguments, one per line.
+    description: The command and its arguments, split at spaces and line breaks.
     required: true
 
 outputs:
@@ -31,8 +31,5 @@ runs:
       run: |
         target="$RUNNER_TEMP/ankiquest-ci"
         (cd "$ACTION/../../../tools/ci" && cargo build --quiet --locked --target-dir "$target")
-        args=()
-        while IFS= read -r arg; do
-          [ -z "$arg" ] || args+=("${arg%$'\r'}")
-        done <<< "$ARGS"
+        read -r -d '' -a args <<< "$ARGS" || true
         "$target/debug/ankiquest-ci" "${args[@]}"

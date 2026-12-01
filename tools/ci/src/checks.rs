@@ -81,9 +81,7 @@ fn expected(root: &Path, each: &Each) -> Result<Vec<String>, String> {
     for file in &each.files {
         let text = files::text(&root.join(file))?;
         let section = group(&text, &each.section).map_err(|e| format!("{file}: {e}"))?;
-        let matches = pattern
-            .captures_iter(section)
-            .filter_map(|found| found.get(1));
+        let matches = pattern.captures_iter(section).filter_map(|found| found.get(1));
         let before = all.len();
         all.extend(matches.map(|found| each.text.replace("{}", found.as_str())));
         if all.len() == before {
@@ -109,9 +107,7 @@ fn elsewhere(root: &Path, text: &str, allowed: &[String]) -> Result<Vec<String>,
     let found = String::from_utf8_lossy(&output.stdout);
     let found = found.split_terminator('\0');
     let other = found.filter(|file| !allowed.iter().any(|a| a == file));
-    Ok(other
-        .map(|file| format!("{file}: must not have {text:?}"))
-        .collect())
+    Ok(other.map(|file| format!("{file}: must not have {text:?}")).collect())
 }
 
 /// The text of the workflow step called `name`.
@@ -130,9 +126,7 @@ pub fn step<'a>(text: &'a str, name: &str) -> Result<&'a str, String> {
 pub fn group<'a>(text: &'a str, pattern: &str) -> Result<&'a str, String> {
     let captures = regex(pattern)?.captures(text);
     let found = captures.and_then(|captures| captures.get(1));
-    Ok(found
-        .ok_or_else(|| format!("no section {pattern}"))?
-        .as_str())
+    Ok(found.ok_or_else(|| format!("no section {pattern}"))?.as_str())
 }
 
 fn regex(pattern: &str) -> Result<Regex, String> {
@@ -177,15 +171,9 @@ jobs:
             ("matches: ['key \\w+']", "matches: ['key \\d']"),
             ("absent: ['--lineage']", "absent: ['--key']"),
             ("order: [Sign, Publish]", "order: [Publish, Sign]"),
-            (
-                "step: Sign, contains: [verify]",
-                "step: Sign, contains: [publish]",
-            ),
+            ("step: Sign, contains: [verify]", "step: Sign, contains: [publish]"),
             ("step: Sign, absent: [last]", "step: Package"),
-            (
-                "step: Publish, absent: ['b:']",
-                "step: Publish, absent: [run]",
-            ),
+            ("step: Publish, absent: ['b:']", "step: Publish, absent: [run]"),
             ("section: 'run: (p.*)'", "section: '(nothing)'"),
         ] {
             assert_eq!(result(good), Ok(()), "{good}");
@@ -202,27 +190,15 @@ jobs:
         let props = "props:\\n((?:  - .*\\n)+)";
         assert_eq!(each(props, "- (s.*)"), Ok(()));
         assert!(each(props, "- (.*)").unwrap_err().contains("a=1"));
-        assert!(
-            each(props, "- (x.*)")
-                .unwrap_err()
-                .contains("nothing matches")
-        );
-        assert!(
-            each("other:(.*)", "(.*)")
-                .unwrap_err()
-                .contains("no section")
-        );
+        assert!(each(props, "- (x.*)").unwrap_err().contains("nothing matches"));
+        assert!(each("other:(.*)", "(.*)").unwrap_err().contains("no section"));
     }
 
     #[test]
     fn a_text_may_be_nowhere_else() {
         let root = tempfile::tempdir().unwrap();
         let git = |args: &[&str]| {
-            let status = Command::new("git")
-                .arg("-C")
-                .arg(root.path())
-                .args(args)
-                .status();
+            let status = Command::new("git").arg("-C").arg(root.path()).args(args).status();
             assert!(status.unwrap().success());
         };
         git(&["init", "-q"]);

@@ -69,22 +69,16 @@ fn problems(all: &[Workflow], required: &[String], other_concurrency: &[String])
     for check in required {
         let mut producers = all.iter().filter(|workflow| workflow.produces(check));
         if !producers.any(|workflow| workflow.trigger("merge_group").is_some()) {
-            found.push(format!(
-                "{check}: required, but no workflow runs it on merge_group"
-            ));
+            found.push(format!("{check}: required, but no workflow runs it on merge_group"));
         }
     }
     for workflow in all {
         let file = &workflow.file;
         for trigger in workflow.filtered() {
-            found.push(format!(
-                "{file}: a filter on {trigger} leaves its checks pending"
-            ));
+            found.push(format!("{file}: a filter on {trigger} leaves its checks pending"));
         }
         if !other_concurrency.contains(file) && !workflow.cancels_well() {
-            found.push(format!(
-                "{file}: only pull request runs may cancel each other"
-            ));
+            found.push(format!("{file}: only pull request runs may cancel each other"));
         }
     }
     found
@@ -173,22 +167,11 @@ jobs:
   nix: {uses: x}
   web: {}";
         let required = ["Unit (ubuntu run 1)", "nix / check", "web"];
-        for on in [
-            "merge_group",
-            "[push, merge_group]",
-            "{merge_group: {types: [a]}}",
-        ] {
-            assert!(
-                check(&format!("on: {on}{jobs}"), &required).is_empty(),
-                "{on}"
-            );
+        for on in ["merge_group", "[push, merge_group]", "{merge_group: {types: [a]}}"] {
+            assert!(check(&format!("on: {on}{jobs}"), &required).is_empty(), "{on}");
         }
         for on in ["push", "[push, pull_request]", "{pull_request: }"] {
-            assert_eq!(
-                check(&format!("on: {on}{jobs}"), &required).len(),
-                3,
-                "{on}"
-            );
+            assert_eq!(check(&format!("on: {on}{jobs}"), &required).len(), 3, "{on}");
         }
         // A longer name, or a called job's bare name, is another check.
         let other = ["website", "nix", "Unit"];
@@ -232,11 +215,7 @@ jobs:
         let file = folder.path().join("ci.yml");
         fs::write(&file, "on: push\njobs: {a: {}}\n").unwrap();
         assert_eq!(read(folder.path()).unwrap().len(), 1);
-        fs::write(
-            &file,
-            "steps:\n  - run: grep x | cut -d: -f2- && echo a: b\n",
-        )
-        .unwrap();
+        fs::write(&file, "steps:\n  - run: grep x | cut -d: -f2- && echo a: b\n").unwrap();
         assert!(read(folder.path()).err().unwrap().contains("ci.yml"));
     }
 
