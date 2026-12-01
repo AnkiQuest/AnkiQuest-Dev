@@ -376,6 +376,26 @@ Workflows more than one repository runs are reusable workflows in
 | `nix-check.yml` | `nix flake check`, the formatter's check, actionlint, zizmor and the caller's commands in its dev shell | `flake` (`.`, or `github:AnkiQuest/AnkiQuest-Dev` without a flake), `flake-check`, `all-systems`, `format` (paths, empty skips), `actionlint`, `zizmor` (rules in the caller's `.github/zizmor.yml`), `run`, `rust-cache`, `image` (`nixos/nix` on GitHub's runners), `free-disk-space`, `timeout-minutes`, `skip` |
 | `labels.yml`, `pr-labels.yml`, `issue-labels.yml` | The shared label set (`labels.json`), "Needs Review", "New contributor", area labels from the caller's `.github/labeler.yml`, "Needs Triage" | none; `ankiquest-labels.yml` is the caller every repository copies; the caller grants `issues: write` (`labels.yml`, `issue-labels.yml`) or `pull-requests: write` (`pr-labels.yml`) |
 
+The `ankiquest-ci` action runs the CI checks and downloads repositories
+share, from `tools/ci` at the action's own commit. A repository's
+`.github/ankiquest-ci.yml` says what `server-data`, `workflows` and
+`checks` need to know; `tools/ci/src/config.rs` documents it. To run a
+command by hand, in the repository it works on:
+
+```sh
+nix run github:AnkiQuest/AnkiQuest-Dev#ci -- art --out art masters.zip manifest.json
+cargo run --manifest-path ../AnkiQuest-Dev/tools/ci/Cargo.toml -- server-data
+```
+
+| Command | Does |
+|---|---|
+| `art` | Downloads the pinned AnkiQuest-Art assets it is given, checks their SHA-256 and unpacks the zips |
+| `server-data` | Copies AnkiQuest-Server `master`'s fixtures and API examples into the repository's test folders |
+| `art-guard` | Fails on committed companion pictures |
+| `screenshot-baseline` | Waits for the screenshot baseline of the exact base commit |
+| `workflows` | Required checks run in the merge queue, unfiltered; only pull request runs cancel each other |
+| `checks` | The repository's own checks of its release files and scripts |
+
 Every AnkiQuest repository takes these workflows and actions at `master`,
 so a change here runs everywhere at once. They are kept to these rules:
 
