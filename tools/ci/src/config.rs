@@ -34,6 +34,9 @@ pub struct Pair {
     /// The repository's own files in `to`, which the copy never touches.
     #[serde(default)]
     pub keep: Vec<String>,
+    /// Fixture names supplied elsewhere. Existing copies in `to` are removed.
+    #[serde(default)]
+    pub skip: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -79,6 +79,9 @@ fn run(args: &[String]) -> Result<(), String> {
         "checks" => {
             empty(rest)?;
             let config = config::read()?;
+            if config.checks.is_empty() && config.scripts.is_empty() {
+                return Err("no checks or scripts in .github/ankiquest-ci.yml".to_owned());
+            }
             checks::run(".".as_ref(), &config.checks)?;
             scripts::run(".".as_ref(), &config.scripts)
         }

@@ -96,6 +96,9 @@ fn read(server: &Path, pair: &Pair) -> Result<Vec<(String, Vec<u8>)>, String> {
         if pair.keep.contains(&name) {
             return Err(format!("{name}: server data must not replace it"));
         }
+        if pair.skip.contains(&name) {
+            continue;
+        }
         // A symlink could point outside the checkout.
         if !fs::symlink_metadata(&path).is_ok_and(|data| data.is_file()) {
             return Err(format!("{}: not a regular file", path.display()));
@@ -174,6 +177,21 @@ server_data:
         let text = |name| fs::read_to_string(api.join(name)).unwrap();
         assert_eq!(text("profile.json"), "{\"xp\": 5}\n");
         assert_eq!(text("names.json"), "[1]");
+        assert_eq!(names(&client.path().join("rules")), ["clients.json"]);
+    }
+
+    #[test]
+    fn retired_fixtures_are_left_out() {
+        let (server, client) = repositories();
+        let retired = "companion_poses.json";
+        fs::write(server.path().join("fixtures").join(retired), "{}").unwrap();
+        files::write(client.path(), &format!("rules/{retired}"), b"{}").unwrap();
+        let config = crate::config::parse(
+            "server_data: [{from: fixtures, to: rules, skip: [companion_poses.json]}]",
+        )
+        .unwrap();
+        let source = Source::Checkout(server.path().into());
+        fetch(client.path(), &config.server_data, &source).unwrap();
         assert_eq!(names(&client.path().join("rules")), ["clients.json"]);
     }
 

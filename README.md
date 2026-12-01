@@ -390,11 +390,11 @@ cargo run --manifest-path ../AnkiQuest-Dev/tools/ci/Cargo.toml -- server-data
 | Command | Does |
 |---|---|
 | `art` | Downloads the pinned AnkiQuest-Art assets it is given, checks their SHA-256 and unpacks the zips |
-| `server-data` | Copies AnkiQuest-Server `master`'s fixtures and API examples into the repository's test folders |
+| `server-data` | Copies AnkiQuest-Server `master`'s fixtures and API examples into the repository's test folders. A mapping can list retired source names under `skip` and client-owned files under `keep`. |
 | `art-guard` | Fails on committed companion pictures |
 | `screenshot-baseline` | Waits for the screenshot baseline of the exact base commit |
 | `workflows` | Required checks run in the merge queue, unfiltered; only pull request runs cancel each other |
-| `checks` | The repository's own checks of its release files and scripts |
+| `checks` | Runs the repository's release-file checks and scripts. Fails when the configuration names neither. |
 
 Every AnkiQuest repository takes these workflows and actions at `master`,
 so a change here runs everywhere at once. They are kept to these rules:
