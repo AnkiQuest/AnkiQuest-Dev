@@ -95,8 +95,8 @@ jobs:
           script: |
             const { syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.ts');
             const pr = { number: 1, state: 'open', draft: true, labels: [], user: {} };
-            const github = { paginate: async () => [], rest: { pulls: {} } };
-            require('assert').equal(await syncLabels({ github, core, pr }), 'draft');
+            const fake = { paginate: async () => [], rest: { pulls: {} } };
+            require('assert').equal(await syncLabels({ github: fake, core, pr }), 'draft');
 
   # The banner tool (tools/banner), a Cargo workspace of its own. The
   # flake's checks.banner runs its tests too.
