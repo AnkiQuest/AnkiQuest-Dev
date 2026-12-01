@@ -2,8 +2,7 @@
 //! repository they run in. An unknown key fails, so a typo can't turn a
 //! check off.
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -22,8 +21,6 @@ pub struct Config {
     pub test_art: Option<Art>,
     /// Workflows whose concurrency is upstream's, not ours.
     pub other_concurrency: Vec<String>,
-    pub checks: Vec<Check>,
-    pub scripts: Vec<Script>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -41,98 +38,6 @@ pub struct Pair {
 pub struct Art {
     pub to: String,
     pub assets: Vec<String>,
-}
-
-/// What the text of some files must and must not hold.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Check {
-    pub name: String,
-    pub files: Vec<String>,
-    /// Look only at the workflow step with this name.
-    pub step: Option<String>,
-    /// Look only at this expression's first group.
-    pub section: Option<String>,
-    /// Text that must be there.
-    #[serde(default)]
-    pub contains: Vec<String>,
-    /// Expressions that must match.
-    #[serde(default)]
-    pub matches: Vec<String>,
-    /// Expressions that must not match.
-    #[serde(default)]
-    pub absent: Vec<String>,
-    /// Texts that must be there in this order.
-    #[serde(default)]
-    pub order: Vec<String>,
-    /// Text that must be there for each match in other files.
-    pub each: Option<Each>,
-    /// Text no tracked file but `files` may hold; alone in its check.
-    pub nowhere_else: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Each {
-    pub files: Vec<String>,
-    /// Look only at this expression's first group.
-    pub section: String,
-    /// Its first group is put into `text` for `{}`.
-    pub pattern: String,
-    pub text: String,
-}
-
-/// Shell code of the repository, run in a temporary folder with stand-ins
-/// for the commands that would reach the network.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Script {
-    pub name: String,
-    /// Where the code is; several run one after another.
-    pub run: Vec<Code>,
-    /// Stand-ins by command name; each is a shell script.
-    #[serde(default)]
-    pub commands: BTreeMap<String, String>,
-    /// Shell code that prepares the folder.
-    #[serde(default)]
-    pub setup: String,
-    pub cases: Vec<Case>,
-}
-
-/// Shell code: `text`, or part of a file.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, untagged)]
-pub enum Code {
-    Text {
-        text: String,
-    },
-    File {
-        file: PathBuf,
-        /// The workflow step whose `run` is the code.
-        step: Option<String>,
-        /// The expression whose first group is the code. Without a step or
-        /// a section the code is the whole file.
-        section: Option<String>,
-    },
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Case {
-    pub name: String,
-    #[serde(default)]
-    pub env: BTreeMap<String, String>,
-    pub result: Outcome,
-    /// What the files it leaves must hold.
-    #[serde(default)]
-    pub checks: Vec<Check>,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "lowercase")]
-pub enum Outcome {
-    Succeeds,
-    Fails,
 }
 
 /// The repository's configuration; empty without the file.
@@ -182,9 +87,9 @@ mod tests {
 
     #[test]
     fn a_misspelt_key_fails() {
-        let good = "checks: [{name: n, files: [f], absent: [x]}]";
-        assert_eq!(parse(good).unwrap().checks.len(), 1);
-        assert!(parse(&good.replace("absent", "abscent")).is_err());
-        assert!(parse("check: []").is_err());
+        let good = "server_data: [{from: a, to: b, keep: [c]}]";
+        assert_eq!(parse(good).unwrap().server_data.len(), 1);
+        assert!(parse(&good.replace("keep", "kept")).is_err());
+        assert!(parse("server_date: []").is_err());
     }
 }

@@ -5,12 +5,10 @@ use std::process::ExitCode;
 
 mod art;
 mod baseline;
-mod checks;
 mod config;
 mod files;
 mod github;
 mod guard;
-mod scripts;
 mod server;
 mod workflows;
 mod zip;
@@ -25,9 +23,7 @@ const USAGE: &str = "usage: ankiquest-ci <command>
   screenshot-baseline --artifact <name> --minutes <n>
       Find the screenshot_store.yml run of the base commit.
   workflows
-      Check the workflows against the rules in AGENTS.md.
-  checks
-      Run the repository's checks in .github/ankiquest-ci.yml.";
+      Check the workflows against the rules in AGENTS.md.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -76,12 +72,6 @@ fn run(args: &[String]) -> Result<(), String> {
             baseline::run(artifact, minutes.ok_or(USAGE)?)
         }
         "workflows" => empty(rest).and_then(|()| workflows::run(&config::read()?)),
-        "checks" => {
-            empty(rest)?;
-            let config = config::read()?;
-            checks::run(".".as_ref(), &config.checks)?;
-            scripts::run(".".as_ref(), &config.scripts)
-        }
         _ => Err(USAGE.to_owned()),
     }
 }

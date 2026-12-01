@@ -378,9 +378,9 @@ Workflows more than one repository runs are reusable workflows in
 
 The `ankiquest-ci` action runs the CI checks and downloads repositories
 share, from `tools/ci` at the action's own commit. A repository's
-`.github/ankiquest-ci.yml` says what `server-data`, `workflows` and
-`checks` need to know; `tools/ci/src/config.rs` documents it. To run a
-command by hand, in the repository it works on:
+`.github/ankiquest-ci.yml` says what `server-data` and `workflows` need
+to know; `tools/ci/src/config.rs` documents it. To run a command by hand,
+in the repository it works on:
 
 ```sh
 nix run github:AnkiQuest/AnkiQuest-Dev#ci -- art --out art masters.zip manifest.json
@@ -394,7 +394,6 @@ cargo run --manifest-path ../AnkiQuest-Dev/tools/ci/Cargo.toml -- server-data
 | `art-guard` | Fails on committed companion pictures |
 | `screenshot-baseline` | Waits for the screenshot baseline of the exact base commit |
 | `workflows` | Required checks run in the merge queue, unfiltered; only pull request runs cancel each other |
-| `checks` | The repository's own checks of its release files and scripts |
 
 Every AnkiQuest repository takes these workflows and actions at `master`,
 so a change here runs everywhere at once. They are kept to these rules:

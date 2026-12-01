@@ -1,7 +1,6 @@
 # ankiquest-ci: the CI checks and downloads AnkiQuest repositories
 # share. Building it runs its tests.
 {
-  git,
   lib,
   rustPlatform,
 }:
@@ -18,9 +17,6 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ./Cargo.lock;
-
-  # A test searches a repository it makes.
-  nativeCheckInputs = [git];
 
   meta = {
     description = "The CI checks and downloads AnkiQuest repositories share";
