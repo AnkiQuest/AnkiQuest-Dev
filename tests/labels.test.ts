@@ -1,7 +1,7 @@
 // The shared label set in labels.json is valid and holds every label the
-// reusable workflows and Dependabot apply. needs-review.cjs keeps "Needs
+// reusable workflows and Dependabot apply. needs-review.ts keeps "Needs
 // Review" on pull requests that wait on a reviewer, from the status and sweep
-// jobs; labels.cjs makes the label calls every label job shares. The caller,
+// jobs; labels.ts makes the label calls every label job shares. The caller,
 // ankiquest-labels.yml, is the one every repository copies.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -18,11 +18,11 @@ const labels = JSON.parse(fs.readFileSync(path.join(root, 'labels.json'), 'utf8'
 
 // The rule, and where the jobs check it out: AnkiQuest-Dev's master in
 // ./ankiquest-dev of the calling repository.
-const RULE = path.join(root, '.github', 'scripts', 'needs-review.cjs');
+const RULE = path.join(root, '.github', 'scripts', 'needs-review.ts');
 const CHECKOUT = './ankiquest-dev/';
 const nodeRequire = createRequire(import.meta.url);
 const {MAX_PASSES, State, reviewState, syncLabels} = nodeRequire(RULE);
-const CALLS = path.join(root, '.github', 'scripts', 'labels.cjs');
+const CALLS = path.join(root, '.github', 'scripts', 'labels.ts');
 const {Outcome, addLabel, removeLabel} = nodeRequire(CALLS);
 
 // GitHub's limits for a label, and the labels Dependabot adds by default for
@@ -427,7 +427,7 @@ test('the label jobs load their scripts from AnkiQuest-Dev, never pull request c
     assert.match(checkout[1], /path: ankiquest-dev\n/, job);
     assert.match(checkout[1], /persist-credentials: false\n/, job);
     assert.match(checkout[1], /sparse-checkout: \.github\/scripts\/\n/, job);
-    assert.match(jobScript(PULL_REQUESTS, job), new RegExp(`require\\('\\./ankiquest-dev/\\.github/scripts/${script}\\.cjs'\\)`), job);
+    assert.match(jobScript(PULL_REQUESTS, job), new RegExp(`require\\('\\./ankiquest-dev/\\.github/scripts/${script}\\.ts'\\)`), job);
   }
 });
 
@@ -539,11 +539,11 @@ test('an overlapping run that read an older state corrects itself', async () => 
   assert.deepEqual(pr.labels, []);
 });
 
-test('the label jobs make their label calls through labels.cjs', () => {
+test('the label jobs make their label calls through labels.ts', () => {
   // Direct calls would fail the job on a 5xx or a label already changed.
   const texts = [...labellingWorkflows().map(read), fs.readFileSync(CONFLICT_SCAN, 'utf8'), fs.readFileSync(RULE, 'utf8')];
   for (const text of texts) {
     assert.doesNotMatch(text, /rest\.issues\.(addLabels|removeLabel)\(/);
   }
-  assert.match(fs.readFileSync(CONFLICT_SCAN, 'utf8'), /LABELS_SCRIPT: \$\{\{ github\.action_path \}\}\/\.\.\/\.\.\/scripts\/labels\.cjs/);
+  assert.match(fs.readFileSync(CONFLICT_SCAN, 'utf8'), /LABELS_SCRIPT: \$\{\{ github\.action_path \}\}\/\.\.\/\.\.\/scripts\/labels\.ts/);
 });

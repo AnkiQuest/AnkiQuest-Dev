@@ -20,7 +20,7 @@ const Status = Object.freeze({
 });
 
 // What one add or remove did.
-const Outcome = Object.freeze({
+export const Outcome = Object.freeze({
   // The label was already as wanted; no request was made.
   UNCHANGED: 'unchanged',
   // GitHub accepted the change.
@@ -37,23 +37,23 @@ const Outcome = Object.freeze({
 const RATE_LIMIT_ATTEMPTS = 3;
 const RATE_LIMIT_WAIT_SECONDS = 60;
 
-const sleep = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-function rateLimited(error) {
+function rateLimited(error: any) {
   return error.status === Status.FORBIDDEN && /secondary rate limit/i.test(error.message ?? '');
 }
 
 // A failure that a later run can be expected not to hit.
-function transient(error) {
+export function transient(error: any) {
   return rateLimited(error) || error.status >= Status.SERVER_ERROR;
 }
 
 // Calls `request`, waiting out secondary rate limits.
-async function withRateLimit(core, request) {
+export async function withRateLimit<T>(core: any, request: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await request();
-    } catch (error) {
+    } catch (error: any) {
       if (!rateLimited(error) || attempt === RATE_LIMIT_ATTEMPTS) {
         throw error;
       }
@@ -66,11 +66,11 @@ async function withRateLimit(core, request) {
 
 // Runs one label request and names its outcome. `refused` is the status
 // that means the label was already as wanted.
-async function change(core, what, refused, request) {
+async function change(core: any, what: string, refused: number, request: () => Promise<unknown>) {
   try {
     await withRateLimit(core, request);
     return Outcome.CHANGED;
-  } catch (error) {
+  } catch (error: any) {
     if (error.status === refused) {
       core.info(`${what}: already done (${error.status})`);
       return Outcome.STALE;
@@ -85,11 +85,11 @@ async function change(core, what, refused, request) {
 
 // Label names are case-insensitive on GitHub. `labels` is the issue's
 // labels as the API returned them.
-function hasLabel(labels, name) {
+export function hasLabel(labels: {name: string}[], name: string) {
   return labels.some((label) => label.name.toLowerCase() === name.toLowerCase());
 }
 
-async function addLabel({github, core, owner, repo, issue_number, labels, name}) {
+export async function addLabel({github, core, owner, repo, issue_number, labels, name}: any) {
   if (hasLabel(labels, name)) {
     return Outcome.UNCHANGED;
   }
@@ -99,7 +99,7 @@ async function addLabel({github, core, owner, repo, issue_number, labels, name})
     github.rest.issues.addLabels({owner, repo, issue_number, labels: [name]}));
 }
 
-async function removeLabel({github, core, owner, repo, issue_number, labels, name}) {
+export async function removeLabel({github, core, owner, repo, issue_number, labels, name}: any) {
   if (!hasLabel(labels, name)) {
     return Outcome.UNCHANGED;
   }
@@ -108,5 +108,3 @@ async function removeLabel({github, core, owner, repo, issue_number, labels, nam
   return change(core, what, Status.NOT_FOUND, () =>
     github.rest.issues.removeLabel({owner, repo, issue_number, name}));
 }
-
-module.exports = {Outcome, addLabel, removeLabel, hasLabel, transient, withRateLimit};
