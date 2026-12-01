@@ -91,7 +91,11 @@ fn copy(root: &Path, server: &Path, pairs: &[Pair]) -> Result<(), String> {
     // Read and check everything first, so a broken checkout changes nothing.
     let mut data = Vec::new();
     for pair in pairs {
-        data.push((pair, files::below(root, &pair.to)?, read(server, pair)?));
+        data.push((
+            pair,
+            files::below(root, &pair.to)?,
+            read(server, pair, pairs)?,
+        ));
     }
     for (pair, folder, found) in data {
         fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", pair.to))?;
@@ -108,10 +112,13 @@ fn copy(root: &Path, server: &Path, pairs: &[Pair]) -> Result<(), String> {
 }
 
 /// The server's JSON files of `pair`, each parsed to fail early.
-fn read(server: &Path, pair: &Pair) -> Result<Vec<(String, Vec<u8>)>, String> {
+fn read(server: &Path, pair: &Pair, pairs: &[Pair]) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut found = Vec::new();
     for (name, path) in listing(&server.join(&pair.from))? {
-        if pair.keep.contains(&name) {
+        if pair.skip.contains(&name) {
+            continue;
+        }
+        if pairs.iter().any(|pair| pair.keep.contains(&name)) {
             return Err(format!("{name}: server data must not replace it"));
         }
         // A symlink could point outside the checkout.
@@ -169,7 +176,7 @@ mod tests {
         let config = "
 server_data:
   - {from: examples, to: api, keep: [names.json]}
-  - {from: fixtures, to: rules}";
+  - {from: fixtures, to: rules, skip: [companion_poses.json]}";
         let pairs = crate::config::parse(config).unwrap().server_data;
         let source = Source::Checkout(server.path().into());
         fetch(client.path(), &pairs, &source)
@@ -197,11 +204,22 @@ server_data:
     }
 
     #[test]
+    fn a_file_another_source_has_is_left_out_and_its_old_copy_removed() {
+        let (server, client) = repositories();
+        let poses = "companion_poses.json";
+        fs::write(server.path().join("fixtures").join(poses), "{}").unwrap();
+        files::write(client.path(), &format!("rules/{poses}"), b"stale").unwrap();
+        run(&server, &client).unwrap();
+        assert_eq!(names(&client.path().join("rules")), ["clients.json"]);
+    }
+
+    #[test]
     fn bad_empty_or_replacing_data_changes_nothing() {
         for (path, text, error) in [
             ("fixtures/clients.json", Some("not json"), "clients.json"),
             ("fixtures/clients.json", None, "no JSON files"),
             ("examples/names.json", Some("{}"), "must not replace"),
+            ("fixtures/names.json", Some("{}"), "must not replace"),
         ] {
             let (server, client) = repositories();
             match text {

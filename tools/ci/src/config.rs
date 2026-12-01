@@ -31,6 +31,9 @@ pub struct Pair {
     /// The repository's own files in `to`, which the copy never touches.
     #[serde(default)]
     pub keep: Vec<String>,
+    /// Server files left out, because another source has them.
+    #[serde(default)]
+    pub skip: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
