@@ -376,16 +376,21 @@ Workflows more than one repository runs are reusable workflows in
 | `nix-check.yml` | `nix flake check`, the formatter's check, actionlint, zizmor and the caller's commands in its dev shell | `flake` (`.`, or `github:AnkiQuest/AnkiQuest-Dev` without a flake), `flake-check`, `all-systems`, `format` (paths, empty skips), `actionlint`, `zizmor` (rules in the caller's `.github/zizmor.yml`), `run`, `rust-cache`, `image` (`nixos/nix` on GitHub's runners), `free-disk-space`, `timeout-minutes`, `skip` |
 | `labels.yml`, `pr-labels.yml`, `issue-labels.yml` | The shared label set (`labels.json`), "Needs Review", "New contributor", area labels from the caller's `.github/labeler.yml`, "Needs Triage" | none; `ankiquest-labels.yml` is the caller every repository copies; the caller grants `issues: write` (`labels.yml`, `issue-labels.yml`) or `pull-requests: write` (`pr-labels.yml`) |
 
-The `ankiquest-ci` action runs the CI checks and downloads repositories
-share, from `tools/ci` at the action's own commit. A repository's
-`.github/ankiquest-ci.yml` says what `server-data` and `workflows` need
-to know; `tools/ci/src/config.rs` documents it. To run a command by hand,
-in the repository it works on:
+Tools two or more repositories use are Rust, in `tools/`. Callers install
+them with cargo, in CI and locally. CI does it in `runner.temp`, so the
+caller's `rust-toolchain.toml` and `.cargo/config.toml` don't apply, and
+without a cache, so no other run can supply the binary:
 
-```sh
-nix run github:AnkiQuest/AnkiQuest-Dev#ci -- art --out art masters.zip manifest.json
-cargo run --manifest-path ../AnkiQuest-Dev/tools/ci/Cargo.toml -- server-data
+```yaml
+- name: Install ankiquest-ci
+  working-directory: ${{ runner.temp }}
+  run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+- run: '"$RUNNER_TEMP/bin/ankiquest-ci" art --out art masters.zip manifest.json'
 ```
+
+`ankiquest-ci` has the CI checks and downloads repositories share. A
+repository's `.github/ankiquest-ci.yml` says what `server-data` and
+`workflows` need to know; `tools/ci/src/config.rs` documents it.
 
 | Command | Does |
 |---|---|
@@ -478,18 +483,20 @@ Every repository with a README banner draws it, and its social preview,
 with one tool: `ankiquest-banner` (`tools/banner`, also
 `nix run github:AnkiQuest/AnkiQuest-Dev#banner`). The repository keeps
 only its inputs in `docs/graphics/banner.toml`: title and tagline, the
-companion pose (a master in AnkiQuest-Server's `static/`), its screens
+companion pose (a master of the pinned AnkiQuest-Art release), its screens
 with their frames (`window`, `browser` or `phone`) and the command that
 records them. Both images are 1280x741 and 1280x640 pixels, in the same
 gradient, light, Roboto and layout everywhere.
 
 ```sh
 # From the repository root: redraw both images.
-cargo run --release --manifest-path ../AnkiQuest-Dev/tools/banner/Cargo.toml -- --server ../AnkiQuest-Server
+cargo install --locked --git https://github.com/AnkiQuest/AnkiQuest-Dev ankiquest-ci ankiquest-banner
+ankiquest-ci art --out art masters.zip manifest.json
+ankiquest-banner --server .
 # Record the screens first, with the configuration's record command.
-... -- --server ../AnkiQuest-Server --record
+ankiquest-banner --server . --record
 # Compare with the committed images, as CI does; write the drawings to a folder.
-... -- --server ../AnkiQuest-Server --check --out /tmp/banner
+ankiquest-banner --server . --check --out /tmp/banner
 ```
 
 `--check` exits 1 when a committed image differs from the drawing in any

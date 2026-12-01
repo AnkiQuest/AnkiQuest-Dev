@@ -33,10 +33,6 @@ on:
         description: '"fail" fails the job when an image is stale; "report" only sets the stale output.'
         type: string
         default: fail
-      tool-ref:
-        description: The AnkiQuest-Dev commit to take the tool from.
-        type: string
-        default: master
     outputs:
       stale:
         description: '"true" when a committed image differs from the drawing.'
@@ -65,35 +61,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: AnkiQuest/AnkiQuest-Dev
-          ref: ${{ inputs.tool-ref }}
-          path: .banner/dev
-          sparse-checkout: tools
-          persist-credentials: false
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.screens-artifact != ''
         with:
           name: ${{ inputs.screens-artifact }}
           path: ${{ inputs.screens-path }}
 
-      # The runner image ships rustup; the lockfile fixes every crate.
-      - name: Set up Rust
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: |
-            .banner/dev/tools/banner
-            .banner/dev/tools/ci
+      - name: Install the tools
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci ankiquest-banner
 
       # A caller that consumes AnkiQuest-Art stages the release its
       # ankiquest-art.json pins; the banner's duo master comes from it. No
       # repository checks out AnkiQuest-Art as a submodule.
       - name: Stage the pinned art release
         if: hashFiles('ankiquest-art.json') != ''
-        run: cargo run --quiet --locked --manifest-path .banner/dev/tools/ci/Cargo.toml -- art --out art masters.zip manifest.json
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" art --out art masters.zip manifest.json'
 
       - name: Draw and compare
         id: check
@@ -102,8 +85,7 @@ jobs:
         # Exit 1 means a stale image, 2 an input that could not be read.
         run: |
           status=0
-          cargo run --locked --release --manifest-path .banner/dev/tools/banner/Cargo.toml -- \
-            --server . --check --out "$RUNNER_TEMP/banner" || status=$?
+          "$RUNNER_TEMP/bin/ankiquest-banner" --server . --check --out "$RUNNER_TEMP/banner" || status=$?
           if [ "$status" = 0 ]; then
             echo "stale=false" >> "$GITHUB_OUTPUT"
             exit 0

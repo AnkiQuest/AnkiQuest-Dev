@@ -148,9 +148,6 @@
         # Every repository's README banner and social preview
         # (tools/banner).
         banner = pkgs.callPackage ./tools/banner/package.nix {};
-
-        # The CI checks and downloads repositories share (tools/ci).
-        ci = pkgs.callPackage ./tools/ci/package.nix {};
       }
       # The dev images, as image-<shell>: a script that streams the image to
       # stdout (`$(nix build --print-out-paths .#image-android) | docker load`).
@@ -192,8 +189,8 @@
     checks = forAllSystems (pkgs: {
       formatting = formatCheck pkgs self;
 
-      # The tools build and their tests pass.
-      inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) banner ci;
+      # The banner tool builds and its tests pass.
+      inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) banner;
 
       # The checked-in Windows configuration is the generated one.
       windows-configuration = pkgs.runCommand "windows-configuration-check" {} ''

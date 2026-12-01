@@ -109,7 +109,7 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
 
-  # ankiquest-ci (tools/ci) and its action, uncached as its callers run it.
+  # ankiquest-ci (tools/ci), uncached as its callers install it.
   ankiquest-ci:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -127,6 +127,7 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
 
-      - uses: ./.github/actions/ankiquest-ci
-        with:
-          args: art-guard .
+      - name: Install it as the callers do, from this commit
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git "https://github.com/$GITHUB_REPOSITORY" --rev "$GITHUB_SHA" --root . ankiquest-ci
+      - run: '"$RUNNER_TEMP/bin/ankiquest-ci" art-guard .'
