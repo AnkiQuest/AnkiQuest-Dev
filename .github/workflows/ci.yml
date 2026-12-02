@@ -81,6 +81,23 @@ jobs:
       - name: Test the label workflows and code-changed
         run: nix develop .#gallery -c node --experimental-strip-types --no-warnings=ExperimentalWarning --test tests/*.test.ts
 
+      # The label jobs require their scripts from a checkout in
+      # ./ankiquest-dev, with the Node that actions/github-script runs on.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ankiquest-dev
+          persist-credentials: false
+          sparse-checkout: .github/scripts/
+          sparse-checkout-cone-mode: false
+      - name: Load the label scripts as the label jobs do
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.ts');
+            const pr = { number: 1, state: 'open', draft: true, labels: [], user: {} };
+            const fake = { paginate: async () => [], rest: { pulls: {} } };
+            require('assert').equal(await syncLabels({ github: fake, core, pr }), 'draft');
+
   # The banner tool (tools/banner), a Cargo workspace of its own. The
   # flake's checks.banner runs its tests too.
   banner:

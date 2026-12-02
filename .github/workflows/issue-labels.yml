@@ -35,7 +35,7 @@ jobs:
         with:
           retries: 5
           script: |
-            const { addLabel, removeLabel, hasLabel } = require('./ankiquest-dev/.github/scripts/labels.cjs');
+            const { addLabel, removeLabel, hasLabel } = require('./ankiquest-dev/.github/scripts/labels.ts');
             const LABEL = 'Needs Triage';
             const { owner, repo } = context.repo;
 

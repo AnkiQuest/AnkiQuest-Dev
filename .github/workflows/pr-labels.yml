@@ -4,7 +4,7 @@ name: Pull Request Labels
 # - area labels from the changed paths (.github/labeler.yml)
 # - "Needs Review" while a pull request waits on a reviewer: open, not a
 #   draft, not approved by another member and with no member's change
-#   request on its current head (.github/scripts/needs-review.cjs)
+#   request on its current head (.github/scripts/needs-review.ts)
 # - "New contributor" on a first pull request from someone new to the repo
 # - workflow labels are cleared when a pull request is closed
 #
@@ -17,7 +17,7 @@ name: Pull Request Labels
 # missed runs are corrected.
 #
 # Nothing here checks out or runs pull request code: the jobs read the event
-# payload and the GitHub API, and load needs-review.cjs and labels.cjs from a
+# payload and the GitHub API, and load needs-review.ts and labels.ts from a
 # checkout of AnkiQuest-Dev's master.
 #
 # No job has a concurrency group. GitHub cancels a queued run in a group
@@ -78,7 +78,7 @@ jobs:
           retries: 5
           script: |
             const { owner, repo } = context.repo;
-            const { LABEL, syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.cjs');
+            const { LABEL, syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.ts');
             const pull_number = context.payload.pull_request.number;
 
             // Review runs for pull requests from forks have a read-only token.
@@ -117,7 +117,7 @@ jobs:
           retries: 5
           script: |
             const { owner, repo } = context.repo;
-            const { syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.cjs');
+            const { syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.ts');
 
             const pulls = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
             for (const pr of pulls) {
@@ -146,7 +146,7 @@ jobs:
           retries: 5
           script: |
             const { owner, repo } = context.repo;
-            const { addLabel } = require('./ankiquest-dev/.github/scripts/labels.cjs');
+            const { addLabel } = require('./ankiquest-dev/.github/scripts/labels.ts');
             const LABEL = 'New contributor';
             const NEWCOMERS = ['FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'NONE'];
             const pr = context.payload.pull_request;

@@ -5,9 +5,9 @@
 // It reads the pull request and its reviews from the GitHub API and never
 // checks out or runs pull request code.
 
-const {Outcome, addLabel, removeLabel, transient} = require('./labels.cjs');
+import {Outcome, addLabel, removeLabel, transient} from './labels.ts';
 
-const LABEL = 'Needs Review';
+export const LABEL = 'Needs Review';
 const CONFLICTS = 'Has Conflicts';
 
 // Reviews count from members only; GitHub ignores other approvals too. A
@@ -17,7 +17,7 @@ const MEMBERS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 const DECISIONS = ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'];
 
 // Where a pull request stands. Only NEEDS_REVIEW carries the label.
-const State = Object.freeze({
+export const State = Object.freeze({
   CLOSED: 'closed',
   DRAFT: 'draft',
   APPROVED: 'approved',
@@ -26,7 +26,7 @@ const State = Object.freeze({
 });
 
 // Each other member's latest decision, with its position in the review list.
-function latestDecisions(pr, reviews) {
+function latestDecisions(pr: any, reviews: any[]) {
   const latest = new Map();
   for (const [index, review] of reviews.entries()) {
     const login = review.user?.login;
@@ -43,7 +43,7 @@ function latestDecisions(pr, reviews) {
 
 // The state of a pull request from the pull request and its reviews, oldest
 // first, as the GitHub API returns them.
-function reviewState(pr, reviews) {
+export function reviewState(pr: any, reviews: any[]) {
   if (pr.state === 'closed') {
     return State.CLOSED;
   }
@@ -53,7 +53,7 @@ function reviewState(pr, reviews) {
 
   // Approved: a standing approval with no change request after it.
   const decisions = latestDecisions(pr, reviews);
-  const last = (state) => Math.max(-1, ...decisions.filter((d) => d.state === state).map((d) => d.index));
+  const last = (state: string) => Math.max(-1, ...decisions.filter((d) => d.state === state).map((d) => d.index));
   const approval = last('APPROVED');
   if (approval >= 0 && last('CHANGES_REQUESTED') < approval) {
     return State.APPROVED;
@@ -70,7 +70,7 @@ function reviewState(pr, reviews) {
 
 // Sets the labels of one pull request to match its state, once. Returns
 // the state and whether the labels were already right.
-async function applyOnce({github, core, owner, repo, pr}) {
+async function applyOnce({github, core, owner, repo, pr}: any) {
   const target = {github, core, owner, repo, issue_number: pr.number, labels: pr.labels};
   const reviews = await github.paginate(github.rest.pulls.listReviews, {owner, repo, pull_number: pr.number, per_page: 100});
   const state = reviewState(pr, reviews);
@@ -90,7 +90,7 @@ async function applyOnce({github, core, owner, repo, pr}) {
 }
 
 // How often one run reads the pull request and applies its state.
-const MAX_PASSES = 3;
+export const MAX_PASSES = 3;
 
 // Sets one pull request's labels to match its state. `pr` is a pull request
 // object from the API, read just before.
@@ -102,10 +102,10 @@ const MAX_PASSES = 3;
 //
 // A read that GitHub keeps failing after the retries is reported, not
 // thrown, so the job leaves no failed check; the result is then null.
-async function syncLabels({github, core, owner, repo, pr}) {
+export async function syncLabels({github, core, owner, repo, pr}: any) {
   try {
     return await settle({github, core, owner, repo, pr});
-  } catch (error) {
+  } catch (error: any) {
     if (!transient(error)) {
       throw error;
     }
@@ -114,7 +114,7 @@ async function syncLabels({github, core, owner, repo, pr}) {
   }
 }
 
-async function settle({github, core, owner, repo, pr}) {
+async function settle({github, core, owner, repo, pr}: any) {
   let current = pr;
   for (let pass = 1; ; pass++) {
     const {state, settled} = await applyOnce({github, core, owner, repo, pr: current});
@@ -128,5 +128,3 @@ async function settle({github, core, owner, repo, pr}) {
     ({data: current} = await github.rest.pulls.get({owner, repo, pull_number: pr.number}));
   }
 }
-
-module.exports = {LABEL, MAX_PASSES, State, reviewState, syncLabels};
