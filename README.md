@@ -372,9 +372,33 @@ Workflows more than one repository runs are reusable workflows in
 |---|---|---|
 | `android-ci.yml` | Gradle build, lint and unit tests with Temurin 17; `nix flake check` and a debug build in the repository's dev shell | `working-directory`, `jobs` (`gradle nix`, or one of them), `skip` |
 | `android-release.yml` | One APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) and a universal one, from Gradle ABI splits, published as the `nightly` pre-release or the pushed tag's release as `<name>-<version>-<abi>.apk` and `<name>-<version>-universal.apk` with `SHA256SUMS.txt`; self-updating apps pick the first of `Build.SUPPORTED_ABIS` with an asset, else universal | `name`, `version` (empty leaves it out of the names), `release` (`nightly`, `tag`, `none`), `working-directory`, `gradle-task`, `gradle-args`, `apk-dir`, `local-properties`, `java-distribution`, `java-version`, `signing` (`debug` with secret `DEBUG_KEYSTORE`, or `apksigner` with secrets `SIGNING_KEYSTORE`, `SIGNING_KEY_PASSWORD` and `key-alias`, `rotate-from-*`, `rotate-lineage`, `rotate-min-sdk`, `cert-subject`), `expected-version-code`, `aliases`, `manifest`, `manifest-fields`, `title`, `notes`, `notes-file`, `timeout-minutes`; the caller grants `contents: write` |
-| `banner.yml` | Draws the README banner and social preview with `ankiquest-banner` and fails unless the committed images have the same pixels; uploads the drawings as the `banner` artifact | `server-sha-file` (the pinned AnkiQuest-Server commit; empty in AnkiQuest-Server), `screens-artifact` and `screens-path` (screens not committed), `on-stale` (`fail` or `report`; output `stale`) |
+| `banner.yml` | Draws the README banner and social preview with `ankiquest-banner` and fails unless the committed images have the same pixels; uploads the drawings as the `banner` artifact | `screens-artifact` and `screens-path` (screens not committed), `on-stale` (`fail` or `report`; output `stale`) |
 | `nix-check.yml` | `nix flake check`, the formatter's check, actionlint, zizmor and the caller's commands in its dev shell | `flake` (`.`, or `github:AnkiQuest/AnkiQuest-Dev` without a flake), `flake-check`, `all-systems`, `format` (paths, empty skips), `actionlint`, `zizmor` (rules in the caller's `.github/zizmor.yml`), `run`, `rust-cache`, `image` (`nixos/nix` on GitHub's runners), `free-disk-space`, `timeout-minutes`, `skip` |
 | `labels.yml`, `pr-labels.yml`, `issue-labels.yml` | The shared label set (`labels.json`), "Needs Review", "New contributor", area labels from the caller's `.github/labeler.yml`, "Needs Triage" | none; `ankiquest-labels.yml` is the caller every repository copies; the caller grants `issues: write` (`labels.yml`, `issue-labels.yml`) or `pull-requests: write` (`pr-labels.yml`) |
+
+Tools two or more repositories use are Rust, in `tools/`. Callers install
+them with cargo, in CI and locally. CI does it in `runner.temp`, so the
+caller's `rust-toolchain.toml` and `.cargo/config.toml` don't apply, and
+without a cache, so no other run can supply the binary:
+
+```yaml
+- name: Install ankiquest-ci
+  working-directory: ${{ runner.temp }}
+  run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+- run: '"$RUNNER_TEMP/bin/ankiquest-ci" art --out art masters.zip manifest.json'
+```
+
+`ankiquest-ci` has the CI checks and downloads repositories share. A
+repository's `.github/ankiquest-ci.yml` says what `server-data` and
+`workflows` need to know; `tools/ci/src/config.rs` documents it.
+
+| Command | Does |
+|---|---|
+| `art` | Downloads the pinned AnkiQuest-Art assets it is given, checks their SHA-256 and unpacks the zips |
+| `server-data` | Copies AnkiQuest-Server `master`'s fixtures and API examples into the repository's test folders |
+| `art-guard` | Fails on committed companion pictures |
+| `screenshot-baseline` | Waits for the screenshot baseline of the exact base commit |
+| `workflows` | Required checks run in the merge queue, unfiltered; only pull request runs cancel each other |
 
 Every AnkiQuest repository takes these workflows and actions at `master`,
 so a change here runs everywhere at once. They are kept to these rules:
@@ -459,18 +483,20 @@ Every repository with a README banner draws it, and its social preview,
 with one tool: `ankiquest-banner` (`tools/banner`, also
 `nix run github:AnkiQuest/AnkiQuest-Dev#banner`). The repository keeps
 only its inputs in `docs/graphics/banner.toml`: title and tagline, the
-companion pose (a master in AnkiQuest-Server's `static/`), its screens
+companion pose (a master of the pinned AnkiQuest-Art release), its screens
 with their frames (`window`, `browser` or `phone`) and the command that
 records them. Both images are 1280x741 and 1280x640 pixels, in the same
 gradient, light, Roboto and layout everywhere.
 
 ```sh
 # From the repository root: redraw both images.
-cargo run --release --manifest-path ../AnkiQuest-Dev/tools/banner/Cargo.toml -- --server ../AnkiQuest-Server
+cargo install --locked --git https://github.com/AnkiQuest/AnkiQuest-Dev ankiquest-ci ankiquest-banner
+ankiquest-ci art --out art masters.zip manifest.json
+ankiquest-banner --server .
 # Record the screens first, with the configuration's record command.
-... -- --server ../AnkiQuest-Server --record
+ankiquest-banner --server . --record
 # Compare with the committed images, as CI does; write the drawings to a folder.
-... -- --server ../AnkiQuest-Server --check --out /tmp/banner
+ankiquest-banner --server . --check --out /tmp/banner
 ```
 
 `--check` exits 1 when a committed image differs from the drawing in any

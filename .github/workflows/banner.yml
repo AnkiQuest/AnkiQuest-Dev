@@ -7,17 +7,13 @@
 # drawings are uploaded as the `banner` artifact, to be committed when
 # they differ.
 #
-# The companion pose comes from its master in AnkiQuest-Server: at the
-# commit in `server-sha-file`, or from the calling repository itself when
-# that input is empty (AnkiQuest-Server). Screens that are not committed
-# (Android records them with Gradle) come from an artifact of an earlier
-# job in the caller.
+# The companion pose comes from its master in the pinned AnkiQuest-Art
+# release. Screens that are not committed (Android records them with
+# Gradle) come from an artifact of an earlier job in the caller.
 #
 #   jobs:
 #     banner:
 #       uses: AnkiQuest/AnkiQuest-Dev/.github/workflows/banner.yml@master
-#       with:
-#         server-sha-file: tests/ankiquest-server.sha
 #
 # The caller grants `contents: read`, the default; the job needs no more.
 name: Banner
@@ -25,10 +21,6 @@ name: Banner
 on:
   workflow_call:
     inputs:
-      server-sha-file:
-        description: File with the pinned AnkiQuest-Server commit; empty when the caller is AnkiQuest-Server.
-        type: string
-        default: ""
       screens-artifact:
         description: Artifact with the recorded screens, if they are not committed.
         type: string
@@ -41,10 +33,6 @@ on:
         description: '"fail" fails the job when an image is stale; "report" only sets the stale output.'
         type: string
         default: fail
-      tool-ref:
-        description: The AnkiQuest-Dev commit to take the tool from.
-        type: string
-        default: master
     outputs:
       stale:
         description: '"true" when a committed image differs from the drawing.'
@@ -73,83 +61,31 @@ jobs:
         with:
           persist-credentials: false
 
-      # A caller that consumes AnkiQuest-Art stages the release its
-      # ankiquest-art.json pins; the banner's duo master comes from it. No
-      # repository checks out AnkiQuest-Art as a submodule. No-op for
-      # callers without a pin.
-      - name: Stage the pinned art release
-        run: |
-          if [ ! -f ankiquest-art.json ]; then
-            exit 0
-          fi
-          pin() { node -pe "JSON.parse(require('fs').readFileSync('ankiquest-art.json','utf8'))$1"; }
-          tag=$(pin .tag)
-          base="https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/$tag"
-          mkdir -p art
-          for name in masters.zip manifest.json; do
-            curl -fsSL -o "$name" "$base/$name"
-            want=$(pin ".assets['$name']")
-            got=$(sha256sum "$name" | cut -d' ' -f1)
-            if [ "$want" != "$got" ]; then
-              echo "::error::$name: SHA-256 $got, the pin expects $want"
-              exit 1
-            fi
-          done
-          unzip -qo masters.zip -d art
-          mv manifest.json art/manifest.json
-
-      # The pose masters, at the caller's pinned AnkiQuest-Server commit.
-      - name: Read the pinned server commit
-        id: server
-        env:
-          SHA_FILE: ${{ inputs.server-sha-file }}
-        run: |
-          if [ -z "$SHA_FILE" ]; then
-            echo "path=." >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "sha=$(tr -d '[:space:]' < "$SHA_FILE")" >> "$GITHUB_OUTPUT"
-          echo "path=.banner/server" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: inputs.server-sha-file != ''
-        with:
-          repository: AnkiQuest/AnkiQuest-Server
-          ref: ${{ steps.server.outputs.sha }}
-          path: .banner/server
-          sparse-checkout: static
-          persist-credentials: false
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: AnkiQuest/AnkiQuest-Dev
-          ref: ${{ inputs.tool-ref }}
-          path: .banner/dev
-          sparse-checkout: tools/banner
-          persist-credentials: false
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.screens-artifact != ''
         with:
           name: ${{ inputs.screens-artifact }}
           path: ${{ inputs.screens-path }}
 
-      # The runner image ships rustup; the lockfile fixes every crate.
-      - name: Set up Rust
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: .banner/dev/tools/banner
+      - name: Install the tools
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci ankiquest-banner
+
+      # A caller that consumes AnkiQuest-Art stages the release its
+      # ankiquest-art.json pins; the banner's duo master comes from it. No
+      # repository checks out AnkiQuest-Art as a submodule.
+      - name: Stage the pinned art release
+        if: hashFiles('ankiquest-art.json') != ''
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" art --out art masters.zip manifest.json'
 
       - name: Draw and compare
         id: check
         env:
-          SERVER: ${{ steps.server.outputs.path }}
           ON_STALE: ${{ inputs.on-stale }}
         # Exit 1 means a stale image, 2 an input that could not be read.
         run: |
           status=0
-          cargo run --locked --release --manifest-path .banner/dev/tools/banner/Cargo.toml -- \
-            --server "$SERVER" --check --out "$RUNNER_TEMP/banner" || status=$?
+          "$RUNNER_TEMP/bin/ankiquest-banner" --server . --check --out "$RUNNER_TEMP/banner" || status=$?
           if [ "$status" = 0 ]; then
             echo "stale=false" >> "$GITHUB_OUTPUT"
             exit 0
