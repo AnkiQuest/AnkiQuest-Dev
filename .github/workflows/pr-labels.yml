@@ -1,108 +1,20 @@
 name: Pull Request Labels
 
-# Keeps pull request labels current:
-# - area labels from the changed paths (.github/labeler.yml)
-# - "Needs Review" while a pull request waits on a reviewer: open, not a
-#   draft, not approved by another member and with no member's change
-#   request on its current head (.github/scripts/needs-review.ts)
-# - "New contributor" on a first pull request from someone new to the repo
-# - workflow labels are cleared when a pull request is closed
-#
-# pull_request_target runs the base branch's workflow with a token that can
-# label pull requests from forks. pull_request_review runs the pull
-# request's own workflow, with a read-only token for pull requests from
-# forks; their reviews are skipped and picked up by the next push, state
-# change or sweep. The sweep, on schedule and workflow_dispatch, applies the
-# same rule to every open pull request, so labels set by older rules or
-# missed runs are corrected.
-#
-# Nothing here checks out or runs pull request code: the jobs read the event
-# payload and the GitHub API, and load needs-review.ts and labels.ts from a
-# checkout of AnkiQuest-Dev's master.
-#
-# No job has a concurrency group. GitHub cancels a queued run in a group
-# even without cancel-in-progress, and a cancelled run stays on the head
-# commit as a failed check. Runs for one pull request may overlap instead:
-# each reads the pull request's current state from the API, applies it
-# idempotently and reads it again after a change, so the last run leaves
-# the labels right. A request GitHub keeps failing after the retries is a
-# warning, not a failure; the next run or the sweep corrects it.
-#
-# Reusable: each repository calls it from pull_request_target (opened,
-# reopened, synchronize, ready_for_review, converted_to_draft, closed),
-# pull_request_review (submitted, dismissed), schedule, workflow_dispatch and
-# merge_group, and keeps its own .github/labeler.yml. The caller grants
-# `contents: read` and `pull-requests: write`.
-
 on:
   workflow_call:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  area:
-    if: github.event_name == 'pull_request_target' && github.event.action != 'closed'
-    runs-on: ubuntu-latest
-    # Each run labels from the changed paths it reads from the API, and
-    # reads the labels again just before it sets them, so overlapping runs
-    # end on the newest push's labels.
-    permissions:
-      contents: read
-      pull-requests: write # labels pull requests
-    steps:
-      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
-        with:
-          sync-labels: true
-
-  status:
-    if: github.event_name == 'pull_request_target' || github.event_name == 'pull_request_review'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write # labels pull requests
-    steps:
-      # The rule, from AnkiQuest-Dev's master like this workflow; never the
-      # pull request's code.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: AnkiQuest/AnkiQuest-Dev
-          ref: master
-          path: ankiquest-dev
-          persist-credentials: false
-          sparse-checkout: .github/scripts/
-          sparse-checkout-cone-mode: false
-
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          retries: 5
-          script: |
-            const { owner, repo } = context.repo;
-            const { LABEL, syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.ts');
-            const pull_number = context.payload.pull_request.number;
-
-            // Review runs for pull requests from forks have a read-only token.
-            const head = context.payload.pull_request.head.repo?.full_name;
-            if (context.eventName === 'pull_request_review' && head !== `${owner}/${repo}`) {
-              core.notice(`Skipped: a review of a pull request from ${head ?? 'a deleted fork'} runs with a read-only token. "${LABEL}" is updated on the next push, state change or sweep.`);
-              return;
-            }
-
-            // Read the pull request now: a queued run's payload can be stale.
-            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
-            await syncLabels({ github, core, owner, repo, pr });
-
-  # Applies the status rule to every open pull request, including those from
-  # forks: the scheduled run has the repository's own token.
-  sweep:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+  reconcile:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      pull-requests: write # labels pull requests
+      pull-requests: write # updates labels on pull requests
     steps:
-      # The rule, from AnkiQuest-Dev's master like this workflow.
+      # Use only shared default-branch code. GitHub supplies the run and PR
+      # records. The PR's artifacts, checkout and caches are never loaded.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: AnkiQuest/AnkiQuest-Dev
@@ -112,46 +24,19 @@ jobs:
           sparse-checkout: .github/scripts/
           sparse-checkout-cone-mode: false
 
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - id: pulls
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           retries: 5
           script: |
-            const { owner, repo } = context.repo;
-            const { syncLabels } = require('./ankiquest-dev/.github/scripts/needs-review.ts');
+            const { reconcilePullLabels } = require('./ankiquest-dev/.github/scripts/pr-label-events.ts');
+            const open = await reconcilePullLabels({ github, core, context });
+            core.setOutput('open', open.join('\n'));
 
-            const pulls = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
-            for (const pr of pulls) {
-              await syncLabels({ github, core, owner, repo, pr });
-            }
-
-  newcomer:
-    if: github.event_name == 'pull_request_target' && github.event.action == 'opened'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write # labels pull requests
-    steps:
-      # The label calls, from AnkiQuest-Dev's master like this workflow.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # actions/labeler accepts one PR number per line. It reads the caller's
+      # default-branch .github/labeler.yml from the API and syncs its areas.
+      - if: steps.pulls.outputs.open != '' && github.event_name != 'pull_request_review'
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:
-          repository: AnkiQuest/AnkiQuest-Dev
-          ref: master
-          path: ankiquest-dev
-          persist-credentials: false
-          sparse-checkout: .github/scripts/
-          sparse-checkout-cone-mode: false
-
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          retries: 5
-          script: |
-            const { owner, repo } = context.repo;
-            const { addLabel } = require('./ankiquest-dev/.github/scripts/labels.ts');
-            const LABEL = 'New contributor';
-            const NEWCOMERS = ['FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'NONE'];
-            const pr = context.payload.pull_request;
-
-            if (!NEWCOMERS.includes(pr.author_association)) {
-              return;
-            }
-            await addLabel({ github, core, owner, repo, issue_number: pr.number, labels: pr.labels, name: LABEL });
+          pr-number: ${{ steps.pulls.outputs.open }}
+          sync-labels: true

@@ -5,10 +5,16 @@
 // It reads the pull request and its reviews from the GitHub API and never
 // checks out or runs pull request code.
 
-import {Outcome, addLabel, removeLabel, transient} from './labels.ts';
+import {Outcome, addLabel, hasLabel, removeLabel, transient} from './labels.ts';
 
 export const LABEL = 'Needs Review';
 const CONFLICTS = 'Has Conflicts';
+const NEW_CONTRIBUTOR = 'New contributor';
+const NEWCOMERS = ['FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'NONE'];
+
+export function needsCloseCleanup(pr: any) {
+  return hasLabel(pr.labels, LABEL) || hasLabel(pr.labels, CONFLICTS);
+}
 
 // Reviews count from members only; GitHub ignores other approvals too. A
 // comment keeps an earlier decision; a review dismissed, by hand or by
@@ -81,10 +87,12 @@ async function applyOnce({github, core, owner, repo, pr}: any) {
   if (state === State.CLOSED) {
     outcomes.push(await removeLabel({...target, name: LABEL}));
     outcomes.push(await removeLabel({...target, name: CONFLICTS}));
-  } else if (state === State.NEEDS_REVIEW) {
-    outcomes.push(await addLabel({...target, name: LABEL}));
   } else {
-    outcomes.push(await removeLabel({...target, name: LABEL}));
+    const setReview = state === State.NEEDS_REVIEW ? addLabel : removeLabel;
+    outcomes.push(await setReview({...target, name: LABEL}));
+    if (NEWCOMERS.includes(pr.author_association)) outcomes.push(await addLabel({...target, name: NEW_CONTRIBUTOR}));
+    if (pr.mergeable === true) outcomes.push(await removeLabel({...target, name: CONFLICTS}));
+    if (pr.mergeable === false) outcomes.push(await addLabel({...target, name: CONFLICTS}));
   }
   return {state, settled: outcomes.every((outcome) => outcome === Outcome.UNCHANGED)};
 }

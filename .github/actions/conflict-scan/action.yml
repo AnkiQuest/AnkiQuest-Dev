@@ -3,11 +3,9 @@ description: >-
   Adds the "Has Conflicts" label to open pull requests that no longer merge
   cleanly into their base branch, and removes it once they do again.
 
-# An action, not a reusable workflow, so the calling job keeps its own name:
-# the rulesets require a check named exactly "scan", and a job that calls a
-# reusable workflow reports as "<job> / scan". Only labels, never comments.
-# Never checks out or runs pull request code. The job needs pull-requests:
-# write.
+# Refreshes labels after a base branch changes or during a sweep. The
+# separate read-only PR check lives in pr-scan.yml. This job reads GitHub
+# records and needs pull-requests: write to update labels.
 runs:
   using: composite
   steps:

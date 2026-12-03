@@ -34,6 +34,7 @@ const DEPENDABOT = ['dependencies', 'rust', 'github_actions'];
 // The caller every repository copies, and the reusable pull request workflow.
 const CALLER = 'ankiquest-labels.yml';
 const PULL_REQUESTS = 'pr-labels.yml';
+const SCAN = 'pr-scan.yml';
 
 // A workflow that adds, removes or creates labels.
 const LABELLING = /addLabels|removeLabel|actions\/labeler@|\$GITHUB_REPOSITORY\/labels/;
@@ -96,6 +97,7 @@ interface Pull {
   reviews?: Review[];
   fork?: boolean;
   number?: number;
+  mergeable?: boolean | null;
 }
 
 // Requires the rule from the checkout path the jobs use.
@@ -111,9 +113,10 @@ const HEAD = 'head-sha';
 // A pull request and its reviews as the GitHub API returns them.
 function pullRequest(pull: Pull, association = 'MEMBER') {
   const labels = (pull.labels ?? []).map(name => ({name}));
-  const head = {sha: HEAD, repo: {full_name: pull.fork ? 'someone/test' : 'AnkiQuest/test'}};
+  const head = {sha: HEAD, ref: 'feature', repo: {id: pull.fork ? 2 : 1, full_name: pull.fork ? 'someone/test' : 'AnkiQuest/test'}};
   const pr = {
     number: pull.number ?? 1, state: pull.state ?? 'open', draft: pull.draft ?? false, labels, head,
+    base: {repo: {id: 1}}, mergeable: pull.mergeable ?? null,
     user: {login: AUTHOR}, author_association: association,
   };
   const reviews = (pull.reviews ?? []).map((review, index) => ({
@@ -125,7 +128,9 @@ function pullRequest(pull: Pull, association = 'MEMBER') {
 
 // Runs one job's github-script against a fake GitHub API serving `pulls`,
 // for an event on the first of them, and returns the label changes it makes.
-async function runAll(job: string, pulls: Pull[], association = 'MEMBER'): Promise<Call[]> {
+async function runAll(pulls: Pull[], association = 'MEMBER', options: {
+  run?: Record<string, unknown>; eventName?: string; expectedOpen?: number[]; unavailable?: number;
+} = {}): Promise<Call[]> {
   const calls: Call[] = [];
   const pull = pulls[0] ?? {action: ''};
   const served = pulls.map(item => pullRequest(item, association));
@@ -146,32 +151,39 @@ async function runAll(job: string, pulls: Pull[], association = 'MEMBER'): Promi
   const number = (issue: number) => (pulls.length > 1 ? {number: issue} : {});
   const api = {
     get: async (args: {pull_number: number}) => {
-      assert.ok(!(pull.event === 'pull_request_review' && pull.fork), 'read-only run called the API');
+      assert.ok(!(options.eventName === 'pull_request_review' && pull.fork), 'read-only run called the API');
+      if (args.pull_number === options.unavailable) throw httpError(503);
       return {data: structuredClone(find(args.pull_number).pr)};
     },
-    list: async (args: {state: string}) => {
-      assert.equal(args.state, 'open');
-      return {data: structuredClone(served.map(item => item.pr).filter(pr => pr.state === 'open'))};
+    list: async (args: {state: string; head?: string}) => {
+      assert.equal(args.state, 'all');
+      const rows = served.map(item => item.pr).filter(pr => !args.head || args.head === `${pr.head.repo.full_name.split('/')[0]}:${pr.head.ref}`);
+      return {data: structuredClone(rows)};
     },
     listReviews: async (args: {pull_number: number}) => ({data: find(args.pull_number).reviews}),
   };
   const paginate = async (method: (args: never) => Promise<{data: unknown[]}>, args: never) => (await method(args)).data;
+  const pr = served[0]?.pr;
   const context = {
-    repo: REPO,
-    eventName: pull.event ?? 'pull_request_target',
-    payload: {action: pull.action, pull_request: structuredClone(served[0]?.pr)},
+    repo: REPO, eventName: options.eventName ?? 'workflow_run',
+    payload: {action: pull.action, pull_request: structuredClone(pr), workflow_run: {
+      path: '.github/workflows/pr-scan.yml', event: pull.event ?? 'pull_request', repository: {id: 1, full_name: 'AnkiQuest/test'},
+      pull_requests: pr ? [pr] : [], head_sha: HEAD, head_branch: 'feature',
+      head_repository: {id: pr?.head.repo.id, owner: {login: pull.fork ? 'someone' : 'AnkiQuest'}}, ...options.run,
+    }},
   };
-  const core = {info: () => {}, notice: () => {}, warning: () => {}};
+  const core = {info: () => {}, notice: () => {}, warning: () => {}, setOutput: (key: string, value: string) => {
+    assert.equal(key, 'open');
+    if (options.expectedOpen) assert.equal(value, options.expectedOpen.join('\n'));
+  }};
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-  const script = jobScript(PULL_REQUESTS, job);
+  const script = jobScript(PULL_REQUESTS, 'reconcile');
   const github = {rest: {issues, pulls: api}, paginate};
   await new AsyncFunction('github', 'context', 'core', 'require', script)(github, context, core, jobRequire);
   return calls;
 }
 
-const run = (job: string, pull: Pull, association = 'MEMBER') => runAll(job, [pull], association);
-
-const status = (pull: Pull) => run('status', pull);
+const status = (pull: Pull) => runAll([pull]);
 
 test('labels.json entries are well formed and unique ignoring case', () => {
   const seen = new Set<string>();
@@ -205,18 +217,54 @@ test('the label workflows are reusable and the caller calls each of them', () =>
   }
 });
 
-test('the caller runs the conflict scan in a job named scan', () => {
-  // The rulesets require this exact check name.
-  const job = read(CALLER).match(/\n {2}scan:\n((?: {4}.*\n| {6}.*\n)+)/);
-  assert.ok(job, `${CALLER} has no job scan`);
-  assert.match(job[1], /uses: AnkiQuest\/AnkiQuest-Dev\/\.github\/actions\/conflict-scan@master/);
-  assert.doesNotMatch(job[1], /^ {4}uses:/m);
+test('only the read-only workflow emits the required scan check', () => {
+  assert.match(read(SCAN), /^\s{2}scan:\n/m);
+  assert.match(read(SCAN), /\n    permissions:\n      pull-requests: read\n/);
+  assert.doesNotMatch(read(SCAN), /: write\b|secrets\.|checkout@|download-artifact@/);
+  assert.doesNotMatch(read(CALLER), /^\s{2}scan:|pull_request_target:/m);
+  assert.match(read(CALLER), /uses: AnkiQuest\/AnkiQuest-Dev\/\.github\/actions\/conflict-scan@master/);
+});
+
+// Run the actual read-only job without waiting between simulated API replies.
+async function scan(states: (boolean | null)[], options: {event?: string; action?: string; missingPayload?: boolean;
+  ref?: string; sha?: string; currentHead?: string} = {}) {
+  const context = {
+    repo: REPO, eventName: options.event ?? 'pull_request', ref: options.ref ?? 'refs/pull/42/merge',
+    sha: options.sha ?? 'merge-sha', payload: {action: options.action ?? 'opened',
+      pull_request: options.missingPayload ? undefined : {number: 42, head: {sha: HEAD}}},
+  };
+  let requests = 0;
+  const github = {rest: {pulls: {get: async (target: unknown) => {
+    assert.deepEqual(target, {...REPO, pull_number: 42});
+    return {data: {number: 42, head: {sha: options.currentHead ?? HEAD}, state: 'open',
+      mergeable: states[Math.min(requests++, states.length - 1)], merge_commit_sha: 'merge-sha'}};
+  }}}};
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+  const run = new AsyncFunction('github', 'context', 'core', 'setTimeout', jobScript(SCAN, 'scan'));
+  await run(github, context, {info: () => {}}, (resolve: () => void) => resolve());
+  return requests;
+}
+
+test('the PR scan waits for GitHub and reports true, false and unknown mergeability', async () => {
+  assert.equal(await scan([null, true]), 2);
+  await assert.rejects(scan([false]), /#42 has merge conflicts/);
+  await assert.rejects(scan([null]), /still calculating/);
+  assert.equal(await scan([false], {currentHead: 'newer'}), 1);
+  assert.equal(await scan([], {action: 'closed', missingPayload: true}), 0);
+  assert.equal(await scan([], {event: 'merge_group', missingPayload: true}), 0);
+});
+
+test('a fork scan with an empty payload verifies the PR ref and the commit GitHub checked', async () => {
+  assert.equal(await scan([null, true], {missingPayload: true}), 2);
+  await assert.rejects(scan([false], {missingPayload: true}), /has merge conflicts/);
+  await assert.rejects(scan([true], {missingPayload: true, ref: 'refs/heads/something'}), /Missing GitHub pull request/);
+  await assert.rejects(scan([true], {missingPayload: true, sha: 'different'}), /different revision/);
 });
 
 // The `on:` types of one trigger in the pull request labels workflow; the
 // trigger's line may end in a comment, such as a zizmor ignore.
 function eventTypes(event: string): string[] {
-  const types = read(CALLER).match(new RegExp(`${event}:(?: #.*)?\\n\\s+types: \\[([^\\]]+)\\]`));
+  const types = read(SCAN).match(new RegExp(`${event}:(?: #.*)?\\n\\s+types: \\[([^\\]]+)\\]`));
   assert.ok(types, `no ${event} types`);
   return types[1].split(/,\s*/);
 }
@@ -227,7 +275,7 @@ const approved = {login: 'reviewer', state: 'APPROVED'};
 
 test('pull request labels run on every draft, ready, push and review change', () => {
   for (const type of ['opened', 'reopened', 'synchronize', 'ready_for_review', 'converted_to_draft', 'closed']) {
-    assert.ok(eventTypes('pull_request_target').includes(type), type);
+    assert.ok(eventTypes('pull_request').includes(type), type);
   }
   for (const type of ['submitted', 'dismissed']) {
     assert.ok(eventTypes('pull_request_review').includes(type), type);
@@ -317,19 +365,37 @@ test('draft and closed pull requests never keep Needs Review', async () => {
     [remove]);
 });
 
-test('reviews of pull requests from forks are skipped', async () => {
-  // Their token is read-only, so the script only logs.
+test('a trusted completion updates a fork review while a legacy read-only review cannot write', async () => {
   const review = {event: 'pull_request_review', action: 'submitted', fork: true, labels: ['Needs Review']};
-  assert.deepEqual(await status({...review, reviews: [approved]}), []);
-
-  // pull_request_target runs for forks have a token that can label.
+  assert.deepEqual(await status({...review, reviews: [approved]}), [remove]);
+  assert.deepEqual(await runAll([{...review, reviews: [approved]}], 'MEMBER', {eventName: 'pull_request_review'}), []);
   assert.deepEqual(await status({action: 'synchronize', fork: true, labels: ['Needs Review'], reviews: [approved]}), [remove]);
 });
 
 test('New contributor goes on a newcomer\'s first pull request', async () => {
-  const label = [{action: 'add', labels: ['New contributor']}];
-  assert.deepEqual(await run('newcomer', {action: 'opened'}, 'FIRST_TIME_CONTRIBUTOR'), label);
-  assert.deepEqual(await run('newcomer', {action: 'opened'}, 'MEMBER'), []);
+  const pull = {action: 'opened', labels: ['Needs Review']};
+  assert.deepEqual(await runAll([pull], 'FIRST_TIME_CONTRIBUTOR'), [{action: 'add', labels: ['New contributor']}]);
+  assert.deepEqual(await runAll([pull], 'MEMBER'), []);
+});
+
+test('a fork run without a linked PR uses its exact repository, branch and commit', async () => {
+  const fork = {number: 7, action: 'opened', fork: true, mergeable: false, labels: ['Needs Review']};
+  const other = {number: 8, action: 'opened'};
+  assert.deepEqual(await runAll([fork, other], 'MEMBER', {run: {pull_requests: []}, expectedOpen: [7]}),
+    [{action: 'add', labels: ['Has Conflicts'], number: 7}]);
+  for (const run of [
+    {pull_requests: [], head_sha: 'older'}, {pull_requests: [], head_repository: null},
+    {path: '.github/workflows/other.yml'}, {event: 'push'}, {repository: {id: 2, full_name: 'someone/test'}},
+  ]) {
+    assert.deepEqual(await runAll([fork, other], 'MEMBER', {run, expectedOpen: []}), []);
+  }
+});
+
+test('reopening a clean PR removes its old conflict label and selects it for area labels', async () => {
+  const pull = {number: 11, action: 'reopened', mergeable: true, labels: ['Needs Review', 'Has Conflicts']};
+  assert.deepEqual(await runAll([pull], 'MEMBER', {expectedOpen: [11]}), [{action: 'remove', labels: ['Has Conflicts']}]);
+  assert.deepEqual(await runAll([{...pull, state: 'closed', action: 'closed'}], 'MEMBER', {expectedOpen: []}),
+    [remove, {action: 'remove', labels: ['Has Conflicts']}]);
 });
 
 test('no label run is ever cancelled by a concurrency group', () => {
@@ -380,8 +446,8 @@ test('reviewState moves between review states as reviews and pushes come in', ()
   assert.equal(state({action: '', draft: true, reviews: [changes]}), State.DRAFT);
 });
 
-test('the sweep applies the rule to every open pull request', async () => {
-  const sweep = (pulls: Pull[]) => runAll('sweep', pulls.map(pull => ({event: 'schedule', ...pull})));
+test('the sweep repairs open pull requests and missed closes', async () => {
+  const sweep = (pulls: Pull[]) => runAll(pulls, 'MEMBER', {eventName: 'schedule', expectedOpen: [103, 104, 105, 106, 107]});
   const changes = {login: 'other', state: 'CHANGES_REQUESTED'};
   assert.deepEqual(await sweep([
     // Approved under an older rule, still labelled.
@@ -393,42 +459,43 @@ test('the sweep applies the rule to every open pull request', async () => {
     // Already right.
     {action: '', number: 106, labels: ['Needs Review']},
     {action: '', number: 107, draft: true},
-    // Closed pull requests are not listed.
+    // Closed while the event workflow was unavailable.
     {action: '', number: 108, state: 'closed', labels: ['Needs Review']},
   ]), [
     {...remove, number: 103},
     {...remove, number: 104},
     {...add, number: 105},
+    {...remove, number: 108},
   ]);
 });
 
 test('the caller sweeps on schedule and workflow_dispatch', () => {
   const job = read(CALLER).match(/\n {2}pull-requests:\n((?: {4}.*\n| {6}.*\n)+)/);
   assert.ok(job, `${CALLER} has no job pull-requests`);
-  for (const event of ['pull_request_target', 'pull_request_review', 'schedule', 'workflow_dispatch']) {
-    assert.match(job[1], new RegExp(`"${event}"`), event);
-  }
+  assert.match(read(CALLER), /workflow_run:.*\n    workflows: \[Pull request scan\]\n    types: \[completed\]/);
+  for (const event of ['pull_request', 'pull_request_review', 'schedule', 'workflow_dispatch']) assert.ok(job[1].includes(`"${event}"`));
   assert.match(job[1], /pull-requests: write/);
-  assert.match(read(PULL_REQUESTS), /\n {2}sweep:\n {4}if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\n/);
+  assert.match(read(PULL_REQUESTS), /pr-number: \$\{\{ steps\.pulls\.outputs\.open \}\}/);
+  assert.match(read(PULL_REQUESTS), /sync-labels: true/);
+});
+
+test('one temporarily unavailable pull request leaves the rest of the sweep running', async () => {
+  const pulls = [{action: '', number: 10}, {action: '', number: 11}];
+  assert.deepEqual(await runAll(pulls, 'MEMBER', {eventName: 'workflow_dispatch', unavailable: 10, expectedOpen: [11]}),
+    [{...add, number: 11}]);
 });
 
 test('the label jobs load their scripts from AnkiQuest-Dev, never pull request code', () => {
   const text = read(PULL_REQUESTS);
-  const scripts = {status: 'needs-review', sweep: 'needs-review', newcomer: 'labels'};
-  for (const [job, script] of Object.entries(scripts)) {
-    // The job runs up to the next job's header.
-    const start = text.indexOf(`\n  ${job}:\n`);
-    const next = text.slice(start + 1).search(/\n {2}[a-z-]+:\n/);
-    const block = text.slice(start, next < 0 ? undefined : start + 1 + next);
-    const checkout = block.match(/- uses: actions\/checkout@\S+.*\n {8}with:\n((?: {10}.*\n)+)/);
-    assert.ok(checkout, `${job} has no checkout`);
-    assert.match(checkout[1], /repository: AnkiQuest\/AnkiQuest-Dev\n/, job);
-    assert.match(checkout[1], /ref: master\n/, job);
-    assert.match(checkout[1], /path: ankiquest-dev\n/, job);
-    assert.match(checkout[1], /persist-credentials: false\n/, job);
-    assert.match(checkout[1], /sparse-checkout: \.github\/scripts\/\n/, job);
-    assert.match(jobScript(PULL_REQUESTS, job), new RegExp(`require\\('\\./ankiquest-dev/\\.github/scripts/${script}\\.ts'\\)`), job);
-  }
+  const checkouts = [...text.matchAll(/uses: actions\/checkout@\S+.*\n {8}with:\n((?: {10}.*\n)+)/g)];
+  assert.equal(checkouts.length, 1);
+  assert.match(checkouts[0][1], /repository: AnkiQuest\/AnkiQuest-Dev\n/);
+  assert.match(checkouts[0][1], /ref: master\n/);
+  assert.match(checkouts[0][1], /path: ankiquest-dev\n/);
+  assert.match(checkouts[0][1], /persist-credentials: false\n/);
+  assert.match(checkouts[0][1], /sparse-checkout: \.github\/scripts\/\n/);
+  assert.doesNotMatch(text, /uses: actions\/(?:download-artifact|cache)@/);
+  assert.match(jobScript(PULL_REQUESTS, 'reconcile'), /require\('\.\/ankiquest-dev\/\.github\/scripts\/pr-label-events\.ts'\)/);
 });
 
 // A fake GitHub API for one pull request whose label calls fail as `fail`
