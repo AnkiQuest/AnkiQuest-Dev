@@ -35,7 +35,12 @@ jobs:
 
       # actions/labeler accepts one PR number per line. It reads the caller's
       # default-branch .github/labeler.yml from the API and syncs its areas.
-      - if: steps.pulls.outputs.open != '' && github.event_name != 'pull_request_review'
+      # A review changes no paths, whether it arrives directly or as the
+      # completion of a scan run.
+      - if: >-
+          steps.pulls.outputs.open != ''
+          && github.event_name != 'pull_request_review'
+          && github.event.workflow_run.event != 'pull_request_review'
         uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:
           pr-number: ${{ steps.pulls.outputs.open }}

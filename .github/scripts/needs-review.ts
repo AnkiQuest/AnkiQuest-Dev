@@ -90,9 +90,16 @@ async function applyOnce({github, core, owner, repo, pr}: any) {
   } else {
     const setReview = state === State.NEEDS_REVIEW ? addLabel : removeLabel;
     outcomes.push(await setReview({...target, name: LABEL}));
-    if (NEWCOMERS.includes(pr.author_association)) outcomes.push(await addLabel({...target, name: NEW_CONTRIBUTOR}));
-    if (pr.mergeable === true) outcomes.push(await removeLabel({...target, name: CONFLICTS}));
-    if (pr.mergeable === false) outcomes.push(await addLabel({...target, name: CONFLICTS}));
+    if (NEWCOMERS.includes(pr.author_association)) {
+      outcomes.push(await addLabel({...target, name: NEW_CONTRIBUTOR}));
+    }
+
+    // `mergeable` is null while GitHub computes it; the next run sets it.
+    if (pr.mergeable === true) {
+      outcomes.push(await removeLabel({...target, name: CONFLICTS}));
+    } else if (pr.mergeable === false) {
+      outcomes.push(await addLabel({...target, name: CONFLICTS}));
+    }
   }
   return {state, settled: outcomes.every((outcome) => outcome === Outcome.UNCHANGED)};
 }

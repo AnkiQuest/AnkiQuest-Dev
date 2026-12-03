@@ -477,6 +477,9 @@ test('the caller sweeps on schedule and workflow_dispatch', () => {
   assert.match(job[1], /pull-requests: write/);
   assert.match(read(PULL_REQUESTS), /pr-number: \$\{\{ steps\.pulls\.outputs\.open \}\}/);
   assert.match(read(PULL_REQUESTS), /sync-labels: true/);
+  // Reviews change no paths, so the area labels skip them in both forms.
+  assert.match(read(PULL_REQUESTS), /github\.event_name != 'pull_request_review'/);
+  assert.match(read(PULL_REQUESTS), /github\.event\.workflow_run\.event != 'pull_request_review'/);
 });
 
 test('one temporarily unavailable pull request leaves the rest of the sweep running', async () => {
