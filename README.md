@@ -374,7 +374,7 @@ Workflows more than one repository runs are reusable workflows in
 | `android-release.yml` | One APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) and a universal one, from Gradle ABI splits, published as the `nightly` pre-release or the pushed tag's release as `<name>-<version>-<abi>.apk` and `<name>-<version>-universal.apk` with `SHA256SUMS.txt`; self-updating apps pick the first of `Build.SUPPORTED_ABIS` with an asset, else universal | `name`, `version` (empty leaves it out of the names), `release` (`nightly`, `tag`, `none`), `working-directory`, `gradle-task`, `gradle-args`, `apk-dir`, `local-properties`, `java-distribution`, `java-version`, `signing` (`debug` with secret `DEBUG_KEYSTORE`, or `apksigner` with secrets `SIGNING_KEYSTORE`, `SIGNING_KEY_PASSWORD` and `key-alias`, `rotate-from-*`, `rotate-lineage`, `rotate-min-sdk`, `cert-subject`), `expected-version-code`, `aliases`, `manifest`, `manifest-fields`, `title`, `notes`, `notes-file`, `timeout-minutes`; the caller grants `contents: write` |
 | `banner.yml` | Draws the README banner and social preview with `ankiquest-banner` and fails unless the committed images have the same pixels; uploads the drawings as the `banner` artifact | `screens-artifact` and `screens-path` (screens not committed), `on-stale` (`fail` or `report`; output `stale`) |
 | `nix-check.yml` | `nix flake check`, the formatter's check, actionlint, zizmor and the caller's commands in its dev shell | `flake` (`.`, or `github:AnkiQuest/Dev` without a flake), `flake-check`, `all-systems`, `format` (paths, empty skips), `actionlint`, `zizmor` (rules in the caller's `.github/zizmor.yml`), `run`, `rust-cache`, `image` (`nixos/nix` on GitHub's runners), `free-disk-space`, `timeout-minutes`, `skip` |
-| `labels.yml`, `pr-labels.yml`, `issue-labels.yml` | The shared label set (`labels.json`), "Needs Review", "New contributor", area labels from the caller's `.github/labeler.yml`, "Needs Triage" | none; `ankiquest-labels.yml` is the caller every repository copies; the caller grants `issues: write` (`labels.yml`, `issue-labels.yml`) or `pull-requests: write` (`pr-labels.yml`) |
+| `labels.yml`, `pr-labels.yml`, `issue-labels.yml` | Shared label set, review status, newcomers, area labels from `.github/labeler.yml`, and issue triage | Copy `ankiquest-labels.yml` and `pr-scan.yml`. The trusted caller grants `issues: write` for issue labels and `pull-requests: write` for PR labels. |
 
 Tools two or more repositories use are Rust, in `tools/`. Callers install
 them with cargo, in CI and locally. CI does it in `runner.temp`, so the
@@ -406,19 +406,21 @@ so a change here runs everywhere at once. They are kept to these rules:
 - Third-party actions, `actions/*` included, are pinned to a full commit
   SHA with the release in a comment; Dependabot (`.github/dependabot.yml`)
   proposes new SHAs weekly, a week after each release.
-- Every workflow sets `permissions: contents: read` at the top and widens
-  it per job; each reusable workflow names what its caller grants.
-- `run:` steps take inputs, event fields and secrets through `env:`, never
-  through `${{ }}` in the script. Checkouts set `persist-credentials:
-  false`, and no `pull_request_target` job checks out pull request code.
+- Workflows start with read-only permissions or `permissions: {}`. Each job
+  declares the permissions it needs.
+- `run:` steps take inputs, event fields and secrets through `env:`.
+  Checkouts set `persist-credentials: false`. Label jobs use trusted
+  default-branch code.
 - CI runs zizmor (`zizmor / check`) next to actionlint, with the rules in
   `.github/zizmor.yml`.
 - `.github/CODEOWNERS` asks hill or Aldana to review every change to
   `.github/` and `shells/`.
 
-The conflict scan ("Has Conflicts") is an action, `.github/actions/conflict-scan`, run by the caller's own job named `scan`: the rulesets require a check with that exact name, and a job that calls a reusable workflow reports as `<job> / scan`. Likewise a job calling `nix-check.yml` reports as `<job> / check`.
+Copy `.github/workflows/pr-scan.yml` alongside the repository's Labels workflow. The read-only job named `scan` checks GitHub's mergeability result for the pull request under review. It also reports on merge groups after GitHub has formed them. GitHub can withhold normal pull request events on conflicting branches. A push to `master` and the scheduled conflict sweep refresh the “Has Conflicts” label for open pull requests.
 
-"Needs Review" marks a pull request that waits on a reviewer: open, not a draft, not approved by another member, and with no member's change request on its current head. The rule is `.github/scripts/needs-review.ts`; `pr-labels.yml` checks it out from master and applies it on pull request and review events, and to every open pull request on the caller's schedule and `workflow_dispatch`. Dispatching a repository's Labels workflow corrects every "Needs Review" label at once.
+When **Pull request scan** finishes, the default branch's Labels workflow asks GitHub which pull request produced the run. It reads the latest state, updates conflict, review and newcomer labels, and applies the repository's area rules to changed paths. Forked pull requests use the same flow. The write job loads only Dev's `master` and GitHub's metadata. A scheduled or manual Labels run also reconciles open pull requests and clears stale review and conflict labels after missed closes.
+
+“Needs Review” marks an open pull request waiting on a reviewer. Drafts, an approval by another member, or a member's change request on its current head clear the label. The rule lives in `.github/scripts/needs-review.ts`.
 
 The label jobs have no concurrency group, since GitHub cancels queued runs of a group and leaves the cancelled run on the head commit as a failed check. Overlapping runs are safe: each reads the current state from the API, makes its label calls through `.github/scripts/labels.ts` (idempotent; a 404 or 422 from a label already changed is no error) and reads again after a change. A request GitHub keeps failing after the retries is a warning; the next run or the sweep corrects it.
 
