@@ -418,7 +418,7 @@ so a change here runs everywhere at once. They are kept to these rules:
 
 Copy `.github/workflows/pr-scan.yml` alongside the repository's Labels workflow. The read-only job named `scan` checks GitHub's mergeability result for the pull request under review. It also reports on merge groups after GitHub has formed them. GitHub can withhold normal pull request events on conflicting branches. A push to `master` and the scheduled conflict sweep refresh the “Has Conflicts” label for open pull requests.
 
-When **Pull request scan** finishes, the default branch's Labels workflow asks GitHub which pull request produced the run. It reads the latest state, updates conflict, review and newcomer labels, and applies the repository's area rules to changed paths. Forked pull requests use the same flow. The write job loads only AnkiQuest-Dev's `master` and GitHub's metadata. A scheduled or manual Labels run also reconciles open pull requests and clears stale review and conflict labels after missed closes.
+When **Pull request scan** finishes, the default branch's Labels workflow asks GitHub which pull request produced the run. It reads the latest state, updates conflict, review and newcomer labels, and applies the repository's area rules to changed paths. Forked pull requests use the same flow. The write job loads only Dev's `master` and GitHub's metadata. A scheduled or manual Labels run also reconciles open pull requests and clears stale review and conflict labels after missed closes.
 
 “Needs Review” marks an open pull request waiting on a reviewer. Drafts, an approval by another member, or a member's change request on its current head clear the label. The rule lives in `.github/scripts/needs-review.ts`.
 
