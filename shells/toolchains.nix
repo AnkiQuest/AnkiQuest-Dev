@@ -12,7 +12,7 @@
   rustCurrent = "1.100.0";
 
   # rust-toolchain.toml on master of AnkiQuest-Anki (ankitects/anki main)
-  # and AnkiQuest-Android-Backend.
+  # and AnkiQuest/Anki-Android-Backend.
   rustAnki = "1.99.0";
 
   rustComponents = ["clippy" "rustfmt" "rust-src" "rust-analyzer"];
@@ -27,7 +27,7 @@
   ];
 
   # compileSdk across the Android repositories: 36 (AnkiQuestconnectAndroid,
-  # ankiquest-android-mcp, AnkiQuest-Android-Backend), 37.0 (garmankiquest,
+  # ankiquest-android-mcp, AnkiQuest/Anki-Android-Backend), 37.0 (garmankiquest,
   # compileSdk 37) and 37.1 (AnkiQuest-Android, compileSdk 37 with
   # compileSdkMinor 1). nixpkgs 26.05 (Intel Macs) has no 37.1; see README.md.
   androidPlatforms =
@@ -42,7 +42,7 @@
 
   # NDK r28c: NDK_VERSION in AnkiQuest-Server .github/workflows/rules.yml.
   ndkRules = "28.2.13676358";
-  # NDK r29: `ndk` in AnkiQuest-Android-Backend gradle/libs.versions.toml.
+  # NDK r29: `ndk` in AnkiQuest/Anki-Android-Backend gradle/libs.versions.toml.
   ndkBackend = "29.0.14206865";
 
   # The system image the optional emulator runs.
