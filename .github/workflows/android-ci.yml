@@ -1,5 +1,5 @@
-# Reusable CI for the Android app forks (AnkiQuest-AnkiConnectAndroid,
-# AnkiQuest-Android-MCP, AnkiQuest-GarmAnki):
+# Reusable CI for the Android app forks (AnkiQuest/AnkiconnectAndroid,
+# AnkiQuest/ankidroid-mcp, AnkiQuest/garmanki):
 #   gradle: build, lint and unit tests with Temurin 17, as upstream builds.
 #   nix:    the repository's `nix flake check` and a debug build in its dev
 #           shell (the android-app shell of this repository).
@@ -7,7 +7,7 @@
 # Call it from a workflow with the repository's own triggers:
 #   jobs:
 #     ci:
-#       uses: AnkiQuest/AnkiQuest-Dev/.github/workflows/android-ci.yml@master
+#       uses: AnkiQuest/Dev/.github/workflows/android-ci.yml@master
 #       with:
 #         working-directory: android
 #

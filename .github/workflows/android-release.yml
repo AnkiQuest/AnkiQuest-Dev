@@ -16,7 +16,7 @@
 #
 #   jobs:
 #     nightly:
-#       uses: AnkiQuest/AnkiQuest-Dev/.github/workflows/android-release.yml@master
+#       uses: AnkiQuest/Dev/.github/workflows/android-release.yml@master
 #       permissions:
 #         contents: write
 #       with:
@@ -355,7 +355,7 @@ jobs:
       # Updates the release in place and retries the release API; see the action.
       - name: Publish the nightly release
         if: steps.nightly.outcome == 'success'
-        uses: AnkiQuest/AnkiQuest-Dev/.github/actions/nightly-release@master
+        uses: AnkiQuest/Dev/.github/actions/nightly-release@master
         with:
           title: ${{ steps.nightly.outputs.title }}
           notes-file: ${{ runner.temp }}/nightly-notes.md

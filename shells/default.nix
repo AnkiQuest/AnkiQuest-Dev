@@ -56,11 +56,11 @@
     zstd
   ];
 
-  # AnkiQuest-Android-Backend's build_rust runs `rustup target add` before
+  # AnkiQuest/Anki-Android-Backend's build_rust runs `rustup target add` before
   # cargo-ndk. Here the toolchain is fixed, so only accept targets it has.
   rustupTargets = pkgs.writeShellScriptBin "rustup" ''
     if [ "$1 $2" != "target add" ]; then
-      echo "rustup: not used here; AnkiQuest-Dev pins the toolchain" >&2
+      echo "rustup: not used here; AnkiQuest/Dev pins the toolchain" >&2
       exit 1
     fi
     shift 2
@@ -151,12 +151,12 @@ in {
     ];
   };
 
-  # AnkiQuest-Android, AnkiQuest-Android-MCP, AnkiQuest-AnkiConnectAndroid
-  # and AnkiQuest-GarmAnki's companion: platforms and build tools, no NDK.
+  # AnkiQuest-Android, AnkiQuest/ankidroid-mcp, AnkiQuest/AnkiconnectAndroid
+  # and AnkiQuest/garmanki's companion: platforms and build tools, no NDK.
   android = androidShell {sdk = "app";};
   android-emulator = androidShell {sdk = "emulator";};
 
-  # AnkiQuest-Android-Backend: the app SDK plus NDK r28c and r29, Rust for
+  # AnkiQuest/Anki-Android-Backend: the app SDK plus NDK r28c and r29, Rust for
   # the Android targets and Anki's build tools.
   android-backend = androidShell {
     sdk = "backend";

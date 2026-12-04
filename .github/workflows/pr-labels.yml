@@ -18,7 +18,7 @@ name: Pull Request Labels
 #
 # Nothing here checks out or runs pull request code: the jobs read the event
 # payload and the GitHub API, and load needs-review.ts and labels.ts from a
-# checkout of AnkiQuest-Dev's master.
+# checkout of AnkiQuest/Dev's master.
 #
 # No job has a concurrency group. GitHub cancels a queued run in a group
 # even without cancel-in-progress, and a cancelled run stays on the head
@@ -62,11 +62,11 @@ jobs:
       contents: read
       pull-requests: write # labels pull requests
     steps:
-      # The rule, from AnkiQuest-Dev's master like this workflow; never the
+      # The rule, from AnkiQuest/Dev's master like this workflow; never the
       # pull request's code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: AnkiQuest/AnkiQuest-Dev
+          repository: AnkiQuest/Dev
           ref: master
           path: ankiquest-dev
           persist-credentials: false
@@ -102,10 +102,10 @@ jobs:
       contents: read
       pull-requests: write # labels pull requests
     steps:
-      # The rule, from AnkiQuest-Dev's master like this workflow.
+      # The rule, from AnkiQuest/Dev's master like this workflow.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: AnkiQuest/AnkiQuest-Dev
+          repository: AnkiQuest/Dev
           ref: master
           path: ankiquest-dev
           persist-credentials: false
@@ -131,10 +131,10 @@ jobs:
       contents: read
       pull-requests: write # labels pull requests
     steps:
-      # The label calls, from AnkiQuest-Dev's master like this workflow.
+      # The label calls, from AnkiQuest/Dev's master like this workflow.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: AnkiQuest/AnkiQuest-Dev
+          repository: AnkiQuest/Dev
           ref: master
           path: ankiquest-dev
           persist-credentials: false

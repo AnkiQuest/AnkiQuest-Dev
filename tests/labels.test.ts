@@ -16,7 +16,7 @@ const workflows = path.join(root, '.github', 'workflows');
 const read = (file: string) => fs.readFileSync(path.join(workflows, file), 'utf8');
 const labels = JSON.parse(fs.readFileSync(path.join(root, 'labels.json'), 'utf8')) as Label[];
 
-// The rule, and where the jobs check it out: AnkiQuest-Dev's master in
+// The rule, and where the jobs check it out: AnkiQuest/Dev's master in
 // ./ankiquest-dev of the calling repository.
 const RULE = path.join(root, '.github', 'scripts', 'needs-review.ts');
 const CHECKOUT = './ankiquest-dev/';
@@ -100,7 +100,7 @@ interface Pull {
 
 // Requires the rule from the checkout path the jobs use.
 function jobRequire(file: string): unknown {
-  assert.ok(file.startsWith(CHECKOUT), `required ${file} outside the AnkiQuest-Dev checkout`);
+  assert.ok(file.startsWith(CHECKOUT), `required ${file} outside the AnkiQuest/Dev checkout`);
   return nodeRequire(path.join(root, file.slice(CHECKOUT.length)));
 }
 
@@ -197,7 +197,7 @@ test('labels.json holds every label the workflows apply, spelled the same', () =
 });
 
 test('the label workflows are reusable and the caller calls each of them', () => {
-  const called = [...read(CALLER).matchAll(/AnkiQuest-Dev\/\.github\/workflows\/(\S+\.yml)@master/g)].map(match => match[1]);
+  const called = [...read(CALLER).matchAll(/AnkiQuest\/Dev\/\.github\/workflows\/(\S+\.yml)@master/g)].map(match => match[1]);
   const reusable = [...labellingWorkflows()].filter(file => file !== CALLER);
   assert.deepEqual([...called].sort(), [...reusable].sort());
   for (const file of reusable) {
@@ -209,7 +209,7 @@ test('the caller runs the conflict scan in a job named scan', () => {
   // The rulesets require this exact check name.
   const job = read(CALLER).match(/\n {2}scan:\n((?: {4}.*\n| {6}.*\n)+)/);
   assert.ok(job, `${CALLER} has no job scan`);
-  assert.match(job[1], /uses: AnkiQuest\/AnkiQuest-Dev\/\.github\/actions\/conflict-scan@master/);
+  assert.match(job[1], /uses: AnkiQuest\/Dev\/\.github\/actions\/conflict-scan@master/);
   assert.doesNotMatch(job[1], /^ {4}uses:/m);
 });
 
@@ -412,7 +412,7 @@ test('the caller sweeps on schedule and workflow_dispatch', () => {
   assert.match(read(PULL_REQUESTS), /\n {2}sweep:\n {4}if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\n/);
 });
 
-test('the label jobs load their scripts from AnkiQuest-Dev, never pull request code', () => {
+test('the label jobs load their scripts from AnkiQuest/Dev, never pull request code', () => {
   const text = read(PULL_REQUESTS);
   const scripts = {status: 'needs-review', sweep: 'needs-review', newcomer: 'labels'};
   for (const [job, script] of Object.entries(scripts)) {
@@ -422,7 +422,7 @@ test('the label jobs load their scripts from AnkiQuest-Dev, never pull request c
     const block = text.slice(start, next < 0 ? undefined : start + 1 + next);
     const checkout = block.match(/- uses: actions\/checkout@\S+.*\n {8}with:\n((?: {10}.*\n)+)/);
     assert.ok(checkout, `${job} has no checkout`);
-    assert.match(checkout[1], /repository: AnkiQuest\/AnkiQuest-Dev\n/, job);
+    assert.match(checkout[1], /repository: AnkiQuest\/Dev\n/, job);
     assert.match(checkout[1], /ref: master\n/, job);
     assert.match(checkout[1], /path: ankiquest-dev\n/, job);
     assert.match(checkout[1], /persist-credentials: false\n/, job);
