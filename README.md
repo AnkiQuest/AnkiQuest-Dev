@@ -1,4 +1,4 @@
-# AnkiQuest-Dev
+# AnkiQuest/Dev
 
 The development environment for the AnkiQuest repositories, on any machine:
 one dev shell per kind of repository, a NixOS-on-WSL system (`ankiquest-wsl`),
@@ -9,9 +9,9 @@ container.
 |---|---|---|
 | `server` | AnkiQuest-Server | Rust 1.100.0 (wasm32 and Android targets), cargo-ndk, Node 22, esbuild, wasm-ld, SQLite, Python 3.13, uv, JBR 21, Gradle 9 |
 | `desktop` | AnkiQuest-Desktop | Rust 1.100.0, Python 3.12, pyflakes, uv, Node 22 |
-| `android` | AnkiQuest-Android, AnkiQuest-Android-MCP, AnkiQuest-AnkiConnectAndroid, AnkiQuest-GarmAnki (`android/`) | JBR 21, Android SDK (platforms 36, 37.0, 37.1; build tools 35.0.0, 36.0.0, 37.0.0), Node 22 |
+| `android` | AnkiQuest-Android, AnkiQuest/ankidroid-mcp, AnkiQuest/AnkiconnectAndroid, AnkiQuest/garmanki (`android/`) | JBR 21, Android SDK (platforms 36, 37.0, 37.1; build tools 35.0.0, 36.0.0, 37.0.0), Node 22 |
 | `android-emulator` | the same | `android` plus the emulator and an Android 36 system image |
-| `android-backend` | AnkiQuest-Android-Backend | `android` plus NDK r28c and r29, Rust 1.99.0 (Android targets), cargo-ndk, Anki's build tools |
+| `android-backend` | AnkiQuest/Anki-Android-Backend | `android` plus NDK r28c and r29, Rust 1.99.0 (Android targets), cargo-ndk, Anki's build tools |
 | `anki` | AnkiQuest-Anki | Rust 1.99.0, Node 22, Yarn 4, protoc, uv, n2, ninja, just, rsync |
 | `gallery` | AnkiQuest.github.io | Node 22, cwebp |
 | `default` | this repository, AnkiQuest-Sync, AnkiQuest-Agents | actionlint, alejandra, gh, jq, nixd, zizmor |
@@ -24,10 +24,10 @@ follows. The shells exist for `x86_64-linux`, `aarch64-linux`,
 
 | Machine | Setup | Verify |
 |---|---|---|
-| Ubuntu, other Linux | [Nix and the shells](#ubuntu-and-other-linux) | `nix develop github:AnkiQuest/AnkiQuest-Dev#desktop --command rustc --version` |
-| NixOS | [the NixOS module](#nixos) | `direnv version && nix develop github:AnkiQuest/AnkiQuest-Dev#desktop --command rustc --version` |
-| macOS (Apple silicon, Intel) | [Nix and the shells](#macos), optionally nix-darwin | `nix develop github:AnkiQuest/AnkiQuest-Dev#desktop --command rustc --version` |
-| Windows, WSL | [NixOS on WSL](#install-nixos-on-wsl) | `wsl -d ankiquest -- nix develop github:AnkiQuest/AnkiQuest-Dev#desktop --command rustc --version` |
+| Ubuntu, other Linux | [Nix and the shells](#ubuntu-and-other-linux) | `nix develop github:AnkiQuest/Dev#desktop --command rustc --version` |
+| NixOS | [the NixOS module](#nixos) | `direnv version && nix develop github:AnkiQuest/Dev#desktop --command rustc --version` |
+| macOS (Apple silicon, Intel) | [Nix and the shells](#macos), optionally nix-darwin | `nix develop github:AnkiQuest/Dev#desktop --command rustc --version` |
+| Windows, WSL | [NixOS on WSL](#install-nixos-on-wsl) | `wsl -d ankiquest -- nix develop github:AnkiQuest/Dev#desktop --command rustc --version` |
 | Windows, native | [winget](#windows) | `rustup run 1.100.0 rustc --version; node --version; uv python list --only-installed; java -version; & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --list_installed` |
 | Any OS with Docker or Podman | [the dev images](#dev-container) | `docker run --rm ghcr.io/ankiquest/ankiquest-dev-desktop:nightly rustc --version` |
 
@@ -76,7 +76,7 @@ With nix-darwin, import the module instead of installing direnv by hand:
 
 ```nix
 # flake.nix of your nix-darwin configuration
-inputs.ankiquest-dev.url = "github:AnkiQuest/AnkiQuest-Dev";
+inputs.ankiquest-dev.url = "github:AnkiQuest/Dev";
 # in darwinSystem's modules:
 inputs.ankiquest-dev.darwinModules.ankiquest-dev
 ```
@@ -112,7 +112,7 @@ Import the module in your system flake:
 
 ```nix
 inputs.ankiquest-dev = {
-  url = "github:AnkiQuest/AnkiQuest-Dev";
+  url = "github:AnkiQuest/Dev";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 # in nixosSystem's modules:
@@ -134,7 +134,7 @@ rustup with the pinned toolchains and targets, Node, uv with the pinned Python
 versions, a JDK 21 for Gradle, the Android command-line tools and the SDK
 packages the shells carry. The versions are generated from
 `shells/toolchains.nix`. Download it from the
-[nightly release](https://github.com/AnkiQuest/AnkiQuest-Dev/releases/tag/nightly)
+[nightly release](https://github.com/AnkiQuest/Dev/releases/tag/nightly)
 or use the one in a checkout. In an elevated PowerShell:
 
 ```powershell
@@ -143,7 +143,7 @@ winget configure --file windows\configuration.dsc.yaml --accept-configuration-ag
 
 Open a new terminal afterwards, so `ANDROID_HOME` and the new `PATH` apply.
 Gradle downloads the JetBrains runtime its daemon asks for. Anki's own build
-(`./ninja`) and AnkiQuest-Android-Backend's are not set up here; use WSL for
+(`./ninja`) and AnkiQuest/Anki-Android-Backend's are not set up here; use WSL for
 those.
 
 ## Dev container
@@ -180,7 +180,7 @@ wsl --update
 ```
 
 Then download `ankiquest-wsl.wsl` from the
-[nightly release](https://github.com/AnkiQuest/AnkiQuest-Dev/releases/tag/nightly),
+[nightly release](https://github.com/AnkiQuest/Dev/releases/tag/nightly),
 built from every commit to `master`, check it against `SHA256SUMS`, and import
 it:
 
@@ -195,7 +195,7 @@ is fetched on its first `nix develop`; to keep all of them built, as
 `ankiquest.dev.shells` lists (see below), switch once:
 
 ```sh
-sudo nixos-rebuild switch --flake github:AnkiQuest/AnkiQuest-Dev#ankiquest-wsl
+sudo nixos-rebuild switch --flake github:AnkiQuest/Dev#ankiquest-wsl
 ```
 
 Or build the image yourself on any Linux machine with Nix:
@@ -237,10 +237,10 @@ machine, give WSL half and keep the swap; if Gradle still runs out, add
 
 ```sh
 mkdir -p ~/src && cd ~/src
-for repo in AnkiQuest-Server AnkiQuest-Desktop AnkiQuest-Android AnkiQuest-Android-Backend AnkiQuest-Anki \
-    AnkiQuest-Android-MCP AnkiQuest-AnkiConnectAndroid AnkiQuest-GarmAnki AnkiQuest-Sync AnkiQuest-Agents \
-    AnkiQuest.github.io AnkiQuest-Dev; do gh repo clone "AnkiQuest/$repo"; done
-git -C AnkiQuest-Android-Backend submodule update --init
+for repo in AnkiQuest-Server AnkiQuest-Desktop AnkiQuest-Android Anki-Android-Backend AnkiQuest-Anki \
+    ankidroid-mcp AnkiconnectAndroid garmanki AnkiQuest-Sync AnkiQuest-Agents \
+    AnkiQuest.github.io Dev; do gh repo clone "AnkiQuest/$repo"; done
+git -C Anki-Android-Backend submodule update --init
 git -C AnkiQuest.github.io submodule update --init
 ```
 
@@ -259,23 +259,23 @@ echo "use flake" > .envrc
 |---|---|
 | AnkiQuest-Server | `server` |
 | AnkiQuest-Desktop | `desktop` |
-| AnkiQuest-Android, AnkiQuest-Android-MCP, AnkiQuest-AnkiConnectAndroid, AnkiQuest-GarmAnki | `android` |
-| AnkiQuest-Android-Backend | `android-backend` |
+| AnkiQuest-Android, AnkiQuest/ankidroid-mcp, AnkiQuest/AnkiconnectAndroid, AnkiQuest/garmanki | `android` |
+| AnkiQuest/Anki-Android-Backend | `android-backend` |
 | AnkiQuest-Anki | `anki` |
 | AnkiQuest.github.io | `gallery` |
-| AnkiQuest-Dev, AnkiQuest-Sync, AnkiQuest-Agents | `default` |
+| AnkiQuest/Dev, AnkiQuest-Sync, AnkiQuest-Agents | `default` |
 
 To try local changes to this repository, use `path:` instead:
-`use flake path:$HOME/src/AnkiQuest-Dev#android`. `.envrc` is not ignored in
+`use flake path:$HOME/src/Dev#android`. `.envrc` is not ignored in
 every repository; add it to `.git/info/exclude` instead of committing it.
 
-Without direnv: `nix develop github:AnkiQuest/AnkiQuest-Dev#android`.
+Without direnv: `nix develop github:AnkiQuest/Dev#android`.
 
 ### Notes per repository
 
 - **AnkiQuest-Server.** `crates/rules` builds Android libraries with NDK r28c,
   which only the `android-backend` shell carries. In the `server` shell:
-  `export ANDROID_NDK_HOME=$(nix build --no-link --print-out-paths github:AnkiQuest/AnkiQuest-Dev#android-sdk-ndk)/libexec/android-sdk/ndk/28.2.13676358`.
+  `export ANDROID_NDK_HOME=$(nix build --no-link --print-out-paths github:AnkiQuest/Dev#android-sdk-ndk)/libexec/android-sdk/ndk/28.2.13676358`.
   The binding tests on Python 3.9: `uv run --python 3.9 ...`. CI runs the
   Kotlin bindings with Gradle 9.8.0; nixpkgs has 9.9.
 - **AnkiQuest-Desktop.** The add-on tests that load Anki need `aqt` in a venv:
@@ -284,7 +284,7 @@ Without direnv: `nix develop github:AnkiQuest/AnkiQuest-Dev#android`.
   add-on supports), then
   `.venv/bin/python -m unittest discover -s tests`. uv's CPython and the PyQt6
   wheels run through nix-ld.
-- **AnkiQuest-Android-Backend.** Its build runs `rustup target add` and
+- **AnkiQuest/Anki-Android-Backend.** Its build runs `rustup target add` and
   `cargo install cargo-ndk@4.1.2`. The shell's `rustup` only accepts targets
   the pinned toolchain has; cargo-ndk 4.1.2 is on the path, and `cargo install`
   builds it once more into `~/.cargo/bin`. `ANDROID_NDK_HOME` is NDK r29.
@@ -296,10 +296,10 @@ Without direnv: `nix develop github:AnkiQuest/AnkiQuest-Dev#android`.
 
 These never go into this or any other repository:
 
-- **Garmin Connect IQ SDK** (AnkiQuest-GarmAnki `watch/`). Proprietary and not in
+- **Garmin Connect IQ SDK** (AnkiQuest/garmanki `watch/`). Proprietary and not in
   nixpkgs. Download the SDK manager from
   https://developer.garmin.com/connect-iq/sdk/, install SDK 9.x to
-  `~/connectiq-sdk`, and add its `bin` to `PATH` as AnkiQuest-GarmAnki's
+  `~/connectiq-sdk`, and add its `bin` to `PATH` as AnkiQuest/garmanki's
   `CLAUDE.md` says. Its binaries run through nix-ld; the simulator needs WSLg.
   `watch/developer_key` is yours to generate and keep.
 - **Signing keys and service files**: release keystores,
@@ -341,7 +341,7 @@ instead of pinning their own:
 
 ```nix
 inputs.ankiquest-dev = {
-  url = "github:AnkiQuest/AnkiQuest-Dev";
+  url = "github:AnkiQuest/Dev";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 # outputs:
@@ -366,14 +366,14 @@ AGPL-3.0-or-later ([LICENSE](LICENSE)).
 
 Workflows more than one repository runs are reusable workflows in
 `.github/workflows/`, called with
-`uses: AnkiQuest/AnkiQuest-Dev/.github/workflows/<name>.yml@master`:
+`uses: AnkiQuest/Dev/.github/workflows/<name>.yml@master`:
 
 | Workflow | Does | Inputs |
 |---|---|---|
 | `android-ci.yml` | Gradle build, lint and unit tests with Temurin 17; `nix flake check` and a debug build in the repository's dev shell | `working-directory`, `jobs` (`gradle nix`, or one of them), `skip` |
 | `android-release.yml` | One APK per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) and a universal one, from Gradle ABI splits, published as the `nightly` pre-release or the pushed tag's release as `<name>-<version>-<abi>.apk` and `<name>-<version>-universal.apk` with `SHA256SUMS.txt`; self-updating apps pick the first of `Build.SUPPORTED_ABIS` with an asset, else universal | `name`, `version` (empty leaves it out of the names), `release` (`nightly`, `tag`, `none`), `working-directory`, `gradle-task`, `gradle-args`, `apk-dir`, `local-properties`, `java-distribution`, `java-version`, `signing` (`debug` with secret `DEBUG_KEYSTORE`, or `apksigner` with secrets `SIGNING_KEYSTORE`, `SIGNING_KEY_PASSWORD` and `key-alias`, `rotate-from-*`, `rotate-lineage`, `rotate-min-sdk`, `cert-subject`), `expected-version-code`, `aliases`, `manifest`, `manifest-fields`, `title`, `notes`, `notes-file`, `timeout-minutes`; the caller grants `contents: write` |
 | `banner.yml` | Draws the README banner and social preview with `ankiquest-banner` and fails unless the committed images have the same pixels; uploads the drawings as the `banner` artifact | `screens-artifact` and `screens-path` (screens not committed), `on-stale` (`fail` or `report`; output `stale`) |
-| `nix-check.yml` | `nix flake check`, the formatter's check, actionlint, zizmor and the caller's commands in its dev shell | `flake` (`.`, or `github:AnkiQuest/AnkiQuest-Dev` without a flake), `flake-check`, `all-systems`, `format` (paths, empty skips), `actionlint`, `zizmor` (rules in the caller's `.github/zizmor.yml`), `run`, `rust-cache`, `image` (`nixos/nix` on GitHub's runners), `free-disk-space`, `timeout-minutes`, `skip` |
+| `nix-check.yml` | `nix flake check`, the formatter's check, actionlint, zizmor and the caller's commands in its dev shell | `flake` (`.`, or `github:AnkiQuest/Dev` without a flake), `flake-check`, `all-systems`, `format` (paths, empty skips), `actionlint`, `zizmor` (rules in the caller's `.github/zizmor.yml`), `run`, `rust-cache`, `image` (`nixos/nix` on GitHub's runners), `free-disk-space`, `timeout-minutes`, `skip` |
 | `labels.yml`, `pr-labels.yml`, `issue-labels.yml` | The shared label set (`labels.json`), "Needs Review", "New contributor", area labels from the caller's `.github/labeler.yml`, "Needs Triage" | none; `ankiquest-labels.yml` is the caller every repository copies; the caller grants `issues: write` (`labels.yml`, `issue-labels.yml`) or `pull-requests: write` (`pr-labels.yml`) |
 
 Tools two or more repositories use are Rust, in `tools/`. Callers install
@@ -384,7 +384,7 @@ without a cache, so no other run can supply the binary:
 ```yaml
 - name: Install ankiquest-ci
   working-directory: ${{ runner.temp }}
-  run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+  run: cargo install --locked --debug --git https://github.com/AnkiQuest/Dev --branch master --root . ankiquest-ci
 - run: '"$RUNNER_TEMP/bin/ankiquest-ci" art --out art masters.zip manifest.json'
 ```
 
@@ -439,7 +439,7 @@ jobs:
       code: ${{ steps.changed.outputs.code }}
     steps:
       - id: changed
-        uses: AnkiQuest/AnkiQuest-Dev/.github/actions/code-changed@master
+        uses: AnkiQuest/Dev/.github/actions/code-changed@master
   build:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -463,7 +463,7 @@ release ends published. The job needs `contents: write`. `android-release.yml` a
 nightlies.
 
 ```yaml
-- uses: AnkiQuest/AnkiQuest-Dev/.github/actions/nightly-release@master
+- uses: AnkiQuest/Dev/.github/actions/nightly-release@master
   with:
     title: AnkiQuest nightly
     notes: Built from ${{ github.sha }}.
@@ -481,7 +481,7 @@ nightlies.
 
 Every repository with a README banner draws it, and its social preview,
 with one tool: `ankiquest-banner` (`tools/banner`, also
-`nix run github:AnkiQuest/AnkiQuest-Dev#banner`). The repository keeps
+`nix run github:AnkiQuest/Dev#banner`). The repository keeps
 only its inputs in `docs/graphics/banner.toml`: title and tagline, the
 companion pose (a master of the pinned AnkiQuest-Art release), its screens
 with their frames (`window`, `browser` or `phone`) and the command that
@@ -490,7 +490,7 @@ gradient, light, Roboto and layout everywhere.
 
 ```sh
 # From the repository root: redraw both images.
-cargo install --locked --git https://github.com/AnkiQuest/AnkiQuest-Dev ankiquest-ci ankiquest-banner
+cargo install --locked --git https://github.com/AnkiQuest/Dev ankiquest-ci ankiquest-banner
 ankiquest-ci art --out art masters.zip manifest.json
 ankiquest-banner --server .
 # Record the screens first, with the configuration's record command.
